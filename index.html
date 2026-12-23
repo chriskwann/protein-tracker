@@ -177,7 +177,9 @@ dialog::backdrop{background:#14171a73}
 <dialog id="amtdlg" aria-labelledby="an"><form class="sheet" id="amtform">
   <div class="top ic"><span class="tile" id="aicon"></span><h2 id="an" tabindex="-1" style="outline:0"></h2><button type="button" class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="res"><div class="l"><span id="ap" class="n">0 g</span><span>protein</span></div><div class="pre" id="prebar"><i id="pre1"></i><i id="pre2"></i></div><p id="ash" class="n"></p></div>
+  <div class="seg" id="aseg" role="group" aria-label="Measure by" style="grid-auto-columns:1fr"><button type="button" data-by="1"></button><button type="button" data-by=""></button></div>
   <div class="stepper"><button type="button" data-step="-1" aria-label="Less"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><label><input class="in n" id="amt" inputmode="decimal" autocomplete="off" aria-label="Amount"><span id="aunit">g</span></label><button type="button" data-step="1" aria-label="More"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+  <p class="soft small n" id="aeq" style="text-align:center;margin-top:-6px"></p>
   <div class="picks" id="picks"></div>
   <p class="soft small" id="asrc"></p>
   <button class="btn y" id="asave">Add</button>
@@ -392,25 +394,36 @@ function openAdd(){$('q').value='';search();$('adddlg').showModal();$('q').focus
 /* ---------- amount sheet ---------- */
 let sel=null,edit=null,fromQ=false;
 function pick(f,a,o={}){edit=o.edit||null;fromQ=!!o.q;const u=o.u||f.u;sel={...f,u,fu:f.fu||f.u};
-  $('an').textContent=f.n;$('aicon').innerHTML=ic(kind(f.n));$('amt').value=r1(a);$('aunit').textContent=u;
-  const G=f.g&&f.g!=100||f.gl?f.g:0,opts=G?[.5,1,2,3].map(n=>[r1(G*n),`${n==.5?'½':n} ${pl(f.gl||'serving',n)}`]):[50,100,150,200,250].map(n=>[n,n+' '+u]);
-  $('picks').innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${v}">${esc(l)}</button>`).join('');
+  $('an').textContent=f.n;$('aicon').innerHTML=ic(kind(f.n));
+  const can=f.g>0&&f.gl,n=can?a/f.g:0,even=Math.abs(n*2-Math.round(n*2))<.02;
+  measure(!!can&&even&&(edit||!o.q||!P.a)&&(COUNTED.test(f.gl)||(o.q&&!!P.c)),a);
   const src=$('asrc');src.textContent=`${r1(f.p)} g protein per 100 ${f.fu||f.u}. `+(f.s=='USDA'?'Source: USDA.':f.s=='label'?'From the label you saved.':'');
   if(f.s&&!/^(USDA|label)$/.test(f.s)){src.append(f.est?'Estimate, source: ':'Source: ');if(/^https?:\/\//.test(f.l||'')){const a=document.createElement('a');a.href=f.l;a.target='_blank';a.rel='noopener';a.textContent=f.s;src.append(a)}else src.append(f.s);src.append('. ')}
   if(u!=(f.fu||f.u))src.append(' Counting 1 ml as 1 g.');
   show('adel',!!edit);show('afix',!f.fixed);
   live();if(!$('amtdlg').open)$('amtdlg').showModal();if(matchMedia('(hover:hover)').matches)$('amt').select();else $('an').focus({preventScroll:true})}
-function live(){const a=num($('amt').value),p=a>0?a*sel.p/100:0,d=edit?edit.k:day,G=goalOf(d),was=total(d)-(edit?+days[edit.k].i[edit.id].p||0:0),now=was+p;
+/* count in portions (eggs, slices) or weigh in g or ml */
+let byQty=false;const COUNTED=/^(egg|white|piece|slice|nugget|wing|drumstick|thigh|breast|fillet|banana|apple|avocado|potato|biji|keping)$/i;
+const cap=s=>s[0].toUpperCase()+s.slice(1),grams=()=>{const v=num($('amt').value);return byQty?v*sel.g:v};
+function measure(q,a){byQty=q;const w=sel.gl||'serving',u=sel.u;show('aseg',!!(sel.g>0&&sel.gl));
+  const[x,y]=$('aseg').children;x.textContent=cap(pl(w,2));y.textContent=u=='ml'?'Millilitres':'Grams';x.setAttribute('aria-pressed',q);y.setAttribute('aria-pressed',!q);
+  $('amt').value=q?Math.round(a/sel.g*100)/100:r1(a);
+  const o=q?[1,2,3,4,5,6,8,10].map(n=>[n,n]):sel.g>0&&sel.gl?[.5,1,2,3].map(n=>[r1(sel.g*n),`${n==.5?'½':n} ${pl(w,n)}`]):[50,100,150,200,250].map(n=>[n,n+' '+u]);
+  $('picks').innerHTML=o.map(([v,l])=>`<button type="button" data-v="${v}">${esc(l)}</button>`).join('');live()}
+$('aseg').onclick=e=>{const b=e.target.closest('button');if(b)measure(!!b.dataset.by,grams()>0?grams():sel.g)};
+function live(){const v=num($('amt').value),a=grams(),p=a>0?a*sel.p/100:0,d=edit?edit.k:day,G=goalOf(d),was=total(d)-(edit?+days[edit.k].i[edit.id].p||0:0),now=was+p;
   $('ap').textContent=g(p);show('prebar',!!G);if(G){$('prebar').className='pre '+lvl(now,G);const m=Math.max(G,now);$('pre1').style.width=was/m*100+'%';$('pre2').style.width=p/m*100+'%'}
   const day_=d==today()?'Today':nice(d);$('ash').textContent=G?`${day_} goes from ${Math.round(was/G*100)}% to ${Math.round(now/G*100)}% of target`:`${day_} comes to ${g(now)}`;
   $('asave').textContent=edit?'Save changes':`Add ${g(p)}`+(d==today()?'':` to ${nice(d)}`);
-  $('picks').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v==a))}
+  $('picks').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v==v));
+  $('aunit').textContent=byQty?short(pl(sel.gl,v)):sel.u;$('aeq').textContent=byQty&&a>0?`About ${r1(a)} ${sel.u}`:'';show('aeq',byQty)}
 $('amt').oninput=live;
 $('picks').onclick=e=>{const v=e.target.dataset?.v;if(v){$('amt').value=v;live()}};
-$('amtdlg').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(!b)return;const a=num($('amt').value)||0,s=a<30||(a==30&&b.dataset.step<0)?5:10;$('amt').value=Math.max(5,r1(a+s*b.dataset.step));live()});
+$('amtdlg').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(!b)return;if(byQty){const v=num($('amt').value)||0;$('amt').value=b.dataset.step>0?Math.floor(v)+1:v<=1?.5:Math.ceil(v)-1;live();return}
+  const a=num($('amt').value)||0,s=a<30||(a==30&&b.dataset.step<0)?5:10;$('amt').value=Math.max(5,r1(a+s*b.dataset.step));live()});
 const entry=(f,a,u)=>({n:f.n,a:r1(a),u,p:Math.round(a*f.p)/100,q:f.p,qu:f.fu||u,s:f.s||'',l:f.l||'',g:f.g||0,gl:f.gl||'',est:!!f.est});
 function put(en){const id=uid(),k=day;setEntry(k,id,{...en,at:Date.now()});toast(`Added ${g(en.p)} protein`+(k==today()?'':` to ${nice(k)}`),()=>setEntry(k,id,{x:1}))}
-$('amtform').onsubmit=e=>{e.preventDefault();const a=num($('amt').value);if(!(a>0)){$('amt').focus();return}
+$('amtform').onsubmit=e=>{e.preventDefault();const a=grams();if(!(a>0)){$('amt').focus();return}
   const en=entry(sel,a,sel.u);
   if(edit){const old=clone(days[edit.k].i[edit.id]),{k,id}=edit;setEntry(k,id,{...en,at:old.at});toast('Changes saved',()=>setEntry(k,id,old))}else put(en);
   $('amtdlg').close();
