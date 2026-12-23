@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Protein tracker</title>
+<meta name="description" content="Track your daily protein: type a food, scan a barcode, see how close you are to your target.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+@font-face{font-family:"Plus Jakarta Sans";src:url(font.woff2) format("woff2");font-weight:200 800;font-display:swap}
+/* White base and neutral greys in every viewer theme. Green is the main action. Progress is a traffic light: under 40% of target red, 40 to 79% amber, 80% and up green. */
+:root{color-scheme:light;--hero:#ffffff;--bg:#ffffff;--fill:#f3f4f6;--line:#e5e6e8;--ink:#1f2225;--soft:#65696f;--pri:#008745;--onp:#ffffff;--pric:#d9f8e0;--onpc:#026031;--track:#e9ebec;--miss:#d3d6d9;--bad:#c53637;--red:#d53c3d;--amb:#f6ae2f;--focus:var(--pri);--link:var(--pri)}
+.lo{--c:var(--red);--ct:#fff}.mid{--c:var(--amb);--ct:var(--ink)}.hi{--c:var(--pri);--ct:#fff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}h1,h2,h3{line-height:1.2;letter-spacing:-.02em}h2{font-size:24px;font-weight:750}h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:active{opacity:.65}button:disabled{cursor:default}svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}a{color:var(--link)}.soft{color:var(--soft)}.small{font-size:14px;line-height:1.45}.n{font-variant-numeric:tabular-nums}
+.btn{min-height:52px;border-radius:16px;padding:0 20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--fill);width:100%}.btn.y{background:var(--pri);color:var(--onp)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-tab="today">
+<div id="app">
+
+<style>
+.hero{background:var(--hero);padding:12px 20px 8px}
+.hero-in{max-width:460px;margin:auto}
+.hdr{display:flex;align-items:center;min-height:48px}
+.when{flex:1}.when h1{font-size:24px;font-weight:750}.when p{color:var(--soft);font-size:14px}
+.strip{display:grid;grid-template-columns:28px repeat(7,minmax(0,1fr)) 28px;align-items:center;margin:14px -8px 0}
+.strip>button{min-height:64px;display:grid;justify-items:center;align-content:center;gap:6px;color:var(--soft);font-size:13px;font-weight:600;border-radius:16px}
+.strip .on{color:var(--ink);background:var(--fill)}.strip>button:disabled{opacity:.4}
+.ring{width:32px;height:32px;display:grid;place-items:center;position:relative;color:var(--ink)}.ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:3;stroke:var(--track)}.ring circle+circle{stroke:var(--c,var(--pri));stroke-linecap:round}
+.gauge{position:relative;max-width:288px;margin:16px auto 0}
+.gauge>svg{display:block;width:100%;overflow:visible}
+#arc{transition:stroke-dasharray .6s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.gmid{position:absolute;inset:5% 0 0;display:grid;align-content:center;justify-items:center;text-align:center}
+#pct{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.03em}#pct small{font-size:.5em;font-weight:700;letter-spacing:0;margin-left:2px}
+#eaten{font-weight:650;margin-top:8px}#togo{color:var(--soft);font-size:15px}
+#goalbtn{margin:-20px auto 0;min-height:44px;padding:0 16px;border-radius:22px;background:var(--fill);display:flex;align-items:center;gap:8px;font-weight:650;font-size:15px;position:relative}
+#goalbtn svg{width:17px;height:17px}#goalbtn.first{background:var(--pri);color:var(--onp);min-height:52px;padding:0 24px;border-radius:26px;font-weight:750;font-size:16px}
+</style>
+<header class="hero"><div class="hero-in">
+  <div class="hdr"><div class="when"><h1 id="dayname">Today</h1><p id="daydate">&nbsp;</p></div></div>
+  <div class="strip" id="strip"></div>
+  <div class="gauge">
+    <svg viewBox="0 0 300 262" role="img" id="garc" aria-label="Protein progress">
+      <circle cx="150" cy="150" r="128" pathLength="1000" fill="none" stroke="var(--track)" stroke-width="22" stroke-linecap="round" stroke-dasharray="750 1000" transform="rotate(135 150 150)"/><circle id="arc" cx="150" cy="150" r="128" pathLength="1000" fill="none" stroke="var(--c,var(--pri))" stroke-width="22" stroke-linecap="round" stroke-dasharray="0 1000" opacity="0" transform="rotate(135 150 150)"/></svg>
+    <div class="gmid"><div id="pct" class="n">–</div><p id="eaten" class="n">Loading your log</p><p id="togo" class="n"></p></div>
+  </div>
+  <button id="goalbtn" hidden></button>
+</div></header>
+
+<style>
+main{padding:28px 20px 128px}
+.page{max-width:620px;margin:auto}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+#note{background:var(--fill);border-radius:14px;padding:12px 16px;margin-bottom:20px}
+.again{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:12px -20px 28px;padding:0 20px;scroll-padding:20px}
+.again button{flex:none;width:212px;background:var(--fill);border-radius:18px;padding:12px 12px 12px 16px;text-align:start;display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:0 10px;align-items:center}
+.again b{font-weight:650;font-size:15px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.again span{font-size:14px;color:var(--soft)}
+.again .plus{grid-column:2;grid-row:1/3;width:36px;height:36px;border-radius:12px;background:var(--bg);color:var(--pri);display:grid;place-items:center}.again .plus svg{width:20px;height:20px}
+.grp{display:flex;justify-content:space-between;margin-top:20px;color:var(--soft);font-size:14px;font-weight:600}
+.row{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0 14px;align-items:center;text-align:start;padding:12px 0;min-height:68px;border-bottom:1px solid var(--line)}
+li:last-child>.row{border:0}
+.tile{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--fill);color:var(--ink)}
+.row b{font-weight:650;line-height:1.3;display:block;overflow-wrap:anywhere}.row small{font-size:14px;color:var(--soft);font-weight:500;display:block;line-height:1.35}
+.row .p{font-size:18px;font-weight:750;white-space:nowrap}.row .p i{font-style:normal;font-size:14px;font-weight:600;color:var(--soft)}
+.row .act{color:var(--link);font-weight:700;font-size:15px}
+.empty{text-align:center;padding:20px 8px 8px;display:grid;justify-items:center;gap:8px}.empty .tile{width:64px;height:64px;border-radius:22px;margin-bottom:6px}.empty .tile svg{width:30px;height:30px}.empty p{max-width:32ch}
+.empty .btn{margin-top:12px;width:auto;padding-inline:28px}
+</style>
+<main>
+  <section class="page" id="p-today">
+    <p id="note" class="small" role="status" hidden></p>
+    <button class="btn" id="install" hidden style="margin-bottom:24px">Install on this phone</button>
+    <div id="againbox" hidden><h2>Add again</h2><div class="again" id="again"></div></div>
+    <div class="head"><h2 id="loghead">Eaten today</h2></div>
+    <div id="log"></div>
+    <div class="empty" id="logempty" hidden><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-egg"/></svg></span><h3 id="emptyh">Nothing logged yet</h3><p class="soft" id="emptyp">Tap + and type a food like “2 eggs” or “250ml milk”, or scan the barcode on a pack.</p></div>
+  </section>
+
+  <style>
+  .seg{display:grid;grid-auto-flow:column;background:var(--fill);border-radius:14px;padding:4px}.seg button{min-height:40px;padding:0 16px;border-radius:10px;font-weight:650;font-size:15px;color:var(--soft)}.seg [aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0000001f}
+  .stats{display:grid;grid-template-columns:1fr 1fr;margin:24px 0 8px}.stats div+div{border-inline-start:1px solid var(--line);padding-inline-start:20px}.stats b{font-size:36px;font-weight:800;letter-spacing:-.04em;line-height:1.1;display:block}.stats span{display:block;margin-top:4px}.stats b small{font-size:18px;letter-spacing:0;font-weight:700}
+  .chart{margin:8px 0 0;position:relative}.chead{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:28px;font-size:14px;font-weight:650;color:var(--soft)}.chead i{width:22px;border-top:2px dashed var(--soft)}.bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap,10px);height:180px;align-items:end;position:relative;z-index:1;border-bottom:1px solid var(--line)}
+  .bars i{display:block;border-radius:8px 8px 0 0;background:var(--c,var(--miss));min-height:0;position:relative}.bars i.low span{color:var(--ink);top:auto;bottom:calc(100% + 2px)}.bars.tight i{border-radius:3px 3px 0 0}
+  .bars i.none{height:4px!important;border-radius:2px;background:var(--line)}.bars i span{position:absolute;top:8px;left:50%;translate:-50% 0;color:var(--ct,var(--ink));font-style:normal;font-size:13px;font-weight:650}
+  .xs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap,10px);font-size:13px;color:var(--soft);margin-top:8px;text-align:center}.xs.ends{display:flex;justify-content:space-between}
+  .tline{position:absolute;left:0;right:0;border-top:2px dashed var(--soft)}
+  .lkey{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:16px;font-size:14px;color:var(--soft)}.lkey li{display:flex;align-items:center;gap:7px}.lkey i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+  .dayrow{grid-template-columns:minmax(0,1fr) auto 20px}.dayrow .meter{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:8px}.dayrow .meter i{display:block;height:100%;background:var(--c,var(--miss));border-radius:3px}.dayrow svg{width:20px;color:var(--soft)}
+  </style>
+  <section class="page" id="p-history" hidden>
+    <div class="head" style="align-items:center"><h2>History</h2><div class="seg" id="rseg" role="group" aria-label="Range"><button data-range="7" aria-pressed="true">7 days</button><button data-range="30" aria-pressed="false">30 days</button></div></div>
+    <div id="hist"></div>
+    <div class="empty" id="histempty" hidden style="padding-top:56px"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-chart-column"/></svg></span><h3>No history yet</h3><p class="soft">Log what you eat and your daily totals build up here.</p></div>
+  </section>
+
+  <style>
+  .new{min-height:44px;border-radius:14px;background:var(--fill);padding:0 16px 0 12px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}.new svg{width:18px;height:18px;stroke-width:2.4}
+  #fseg{margin:20px 0 4px;grid-auto-columns:1fr}
+  .food{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:12px;align-items:center;border-bottom:1px solid var(--line)}li:last-child.food{border:0}.food .row{border:0}
+  .food .q{width:44px;height:44px;border-radius:14px;background:var(--fill);color:var(--pri);display:grid;place-items:center}.food .q svg{width:20px;height:20px;stroke-width:2.4}
+  .fh{margin:28px 0 4px;font-size:18px}.ways{display:grid;gap:10px;width:100%;max-width:360px;margin-top:16px}
+  </style>
+  <section class="page" id="p-foods" hidden>
+    <div class="head" style="align-items:center"><h2>Foods</h2><button class="new" id="newfood"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>New food</button></div>
+    <div class="seg" id="fseg" role="group" aria-label="Show"><button data-list="mine">Saved</button><button data-list="common">Common</button></div>
+    <div id="mine"></div>
+    <div class="empty" id="mineempty" hidden style="padding-top:40px"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-tag"/></svg></span><h3>Save the foods you buy</h3><p class="soft">Add your protein powder or milk once, then log it in one tap.</p><div class="ways"><button class="btn y" data-scan><svg class="i" aria-hidden="true"><use href="#i-scan-barcode"/></svg>Scan a barcode</button><button class="btn" id="bylabel"><svg class="i" aria-hidden="true"><use href="#i-keyboard"/></svg>Type in the label</button></div></div>
+    <p class="soft small" id="credit" style="margin-top:28px" hidden>Protein values from USDA FoodData Central (SR Legacy), via the TempoLife food dataset (tempolife.app, CC BY 4.0). Portions are typical sizes.</p>
+    <p class="soft small" style="margin-top:12px">Barcode and online results come from Open Food Facts, a free database anyone can edit (openfoodfacts.org, ODbL). Check them against the pack.</p>
+    <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--line)"><h3>Backup</h3><p class="soft small" style="margin:4px 0 14px">Your log is stored only on this phone. Save a backup now and then, or before changing phones.</p><div class="two"><button class="btn" id="bsave">Save backup</button><label class="btn">Restore<input type="file" id="bload" accept=".json,application/json"></label></div></div>
+  </section>
+</main>
+
+<style>
+.dock{position:fixed;inset:auto 0 0;z-index:4;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px max(10px,env(safe-area-inset-bottom))}
+.dock-in{max-width:520px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 52px 60px;gap:8px;align-items:center}
+.tab{min-height:52px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:13px;font-weight:650;color:var(--soft);border-radius:14px}.tab[aria-current]{color:var(--ink)}.tab[aria-current] svg{stroke-width:2.6}
+.round{height:52px;border-radius:18px;background:var(--fill);display:grid;place-items:center}.round.y{background:var(--pri);color:var(--onp);height:56px;border-radius:20px}.round.y svg{width:28px;height:28px;stroke-width:2.4}
+@media(min-width:900px){
+ #app{display:grid;grid-template-columns:minmax(380px,440px) minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100dvh}
+ .hero{grid-row:1/3;padding:28px 40px;border-inline-end:1px solid var(--line)}.hero-in{position:sticky;top:28px}.gauge{margin-top:40px}
+ .dock{position:sticky;top:0;bottom:auto;grid-column:2;grid-row:1;border:0;border-bottom:1px solid var(--line);padding:12px 40px}.dock-in{max-width:620px;grid-template-columns:auto auto auto 1fr 52px 60px}.tab{display:flex;align-items:center;padding:0 16px;font-size:15px}.round.scan{grid-column:5}
+ main{grid-column:2;grid-row:2;padding:36px 40px 64px}
+}
+@media(max-width:899px){body:not([data-tab=today]) .hero{display:none}}
+</style>
+<nav class="dock" aria-label="Main"><div class="dock-in">
+  <button class="tab" data-tab="today" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-house"/></svg>Today</button>
+  <button class="tab" data-tab="history"><svg class="i" aria-hidden="true"><use href="#i-chart-column"/></svg>History</button>
+  <button class="tab" data-tab="foods"><svg class="i" aria-hidden="true"><use href="#i-refrigerator"/></svg>Foods</button>
+  <button class="round scan" data-scan aria-label="Scan a barcode"><svg class="i" aria-hidden="true"><use href="#i-scan-barcode"/></svg></button>
+  <button class="round y" data-add aria-label="Add food"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+</div></nav>
+</div>
+
+<style>
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-width:520px;max-height:94%;border-radius:28px 28px 0 0;margin:auto auto 0;overflow:auto;overscroll-behavior:contain}
+dialog[open]{animation:up .28s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(48px);opacity:.3}}
+dialog::backdrop{background:#14171a73}
+#adddlg{height:94%}
+@media(min-width:600px){dialog{margin:auto;border-radius:28px}#adddlg{height:min(720px,94%)}}
+.sheet{padding:20px 20px max(24px,env(safe-area-inset-bottom));display:grid;gap:16px;align-content:start}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:12px;align-items:center}.top.ic{grid-template-columns:44px minmax(0,1fr) 44px}.top h2{font-size:20px;overflow-wrap:anywhere}
+.x{width:44px;height:44px;border-radius:22px;background:var(--fill);display:grid;place-items:center}.x svg{width:20px}
+.in{width:100%;height:52px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);padding:0 16px;font-size:16px;font-weight:550}.in:focus{border-color:var(--link);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--link) 25%,transparent)}.in::placeholder{color:var(--soft);opacity:1;font-weight:500}
+.f{display:grid;gap:6px;font-size:14px;font-weight:650;align-content:start}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.find{position:sticky;top:0;background:var(--bg);z-index:2;padding:0 0 4px;display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px}.find div{position:relative}.find div svg{position:absolute;left:16px;top:15px;color:var(--soft);pointer-events:none}.find .in{padding-left:48px}
+.find>button{border-radius:14px;background:var(--fill);display:grid;place-items:center}
+.web{color:var(--link)}
+.link{color:var(--soft);font-weight:650;min-height:44px;display:inline-flex;align-items:center;gap:8px;font-size:15px}.link.bad{color:var(--bad)}.link svg{width:18px}
+.ends{display:flex;justify-content:space-between;gap:12px}
+</style>
+<dialog id="adddlg" aria-labelledby="ah"><div class="sheet">
+  <div class="top"><h2 id="ah">Add food</h2><button class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form class="find" id="find"><div><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input class="in" id="q" aria-label="Food and amount" placeholder="200g chicken breast" autocomplete="off" autocapitalize="off" enterkeyhint="search"></div><button type="button" data-scan aria-label="Scan a barcode"><svg class="i" aria-hidden="true"><use href="#i-scan-barcode"/></svg></button></form>
+  <div><p class="soft small" id="addhint">Include the amount if you know it. You can list several foods with commas.</p><h3 id="rechead" style="margin-top:20px" hidden>Recent</h3><ul id="found"></ul></div>
+</div></dialog>
+
+<style>
+.res{padding:4px 0;display:grid;gap:14px}.res .l{display:flex;align-items:baseline;gap:8px}.res #ap{font-size:48px;font-weight:800;letter-spacing:-.045em;line-height:1}.res .l span+span{color:var(--soft)}
+.pre{height:10px;border-radius:5px;background:var(--track);overflow:hidden;display:flex;gap:2px}.pre i{display:block;height:100%;background:color-mix(in srgb,var(--c,var(--pri)) 42%,#fff);transition:width .2s}.pre i+i{background:var(--c,var(--pri))}#ash{font-size:14px;color:var(--soft)}
+.stepper{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px}.stepper button{border-radius:16px;background:var(--fill);display:grid;place-items:center;height:60px}
+.stepper label{position:relative;display:block}.stepper .in{height:60px;text-align:center;font-size:24px;font-weight:750;padding:0 44px}.stepper label span{position:absolute;right:16px;top:17px;color:var(--soft);font-weight:650}
+.picks{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}.picks button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);font-weight:600;font-size:15px}.picks .on{background:var(--pric);border-color:var(--pric);color:var(--onpc)}
+</style>
+<dialog id="amtdlg" aria-labelledby="an"><form class="sheet" id="amtform">
+  <div class="top ic"><span class="tile" id="aicon"></span><h2 id="an" tabindex="-1" style="outline:0"></h2><button type="button" class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="res"><div class="l"><span id="ap" class="n">0 g</span><span>protein</span></div><div class="pre" id="prebar"><i id="pre1"></i><i id="pre2"></i></div><p id="ash" class="n"></p></div>
+  <div class="stepper"><button type="button" data-step="-1" aria-label="Less"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><label><input class="in n" id="amt" inputmode="decimal" autocomplete="off" aria-label="Amount"><span id="aunit">g</span></label><button type="button" data-step="1" aria-label="More"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+  <div class="picks" id="picks"></div>
+  <p class="soft small" id="asrc"></p>
+  <button class="btn y" id="asave">Add</button>
+  <div class="ends"><button type="button" class="link" id="afix"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg>Correct the values</button><button type="button" class="link bad" id="adel" hidden><svg class="i" aria-hidden="true"><use href="#i-trash-2"/></svg>Delete</button></div>
+</form></dialog>
+
+<dialog id="goaldlg" aria-labelledby="gh"><form class="sheet" id="goalform">
+  <div class="top"><h2 id="gh">Daily protein target</h2><button type="button" class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="stepper"><button type="button" data-g="-5" aria-label="5 grams less"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg></button><label><input class="in n" id="goal" inputmode="decimal" autocomplete="off" aria-label="Target in grams"><span>g</span></label><button type="button" data-g="5" aria-label="5 grams more"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+  <p class="small" id="goalerr" style="color:var(--bad)" role="alert" hidden>Enter a target between 1 and 500 g.</p>
+  <button class="btn y">Save target</button>
+</form></dialog>
+
+<style>
+#cam{position:relative;border-radius:22px;overflow:hidden;background:#04161a}#cam video{width:100%;display:block;aspect-ratio:4/3;object-fit:cover}
+#cam::after{content:"";position:absolute;inset:26% 10%;border:3px solid #fff;border-radius:16px;box-shadow:0 0 0 400px #04161a80}
+.pic{background:var(--fill);border-radius:22px;display:grid;place-items:center;height:136px;color:var(--ink)}.pic svg{width:56px;height:56px;stroke-width:1.5}
+label.btn{cursor:pointer;position:relative;overflow:hidden}label.btn input{position:absolute;inset:0;opacity:0;height:100%;width:100%;cursor:pointer}label.btn:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.step{display:grid;gap:14px}.code{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:8px}.code .btn{padding:0}
+.spin{width:44px;height:44px;border-radius:50%;border:5px solid var(--fill);border-top-color:var(--pri);animation:r .9s linear infinite;margin:20px auto 4px}@keyframes r{to{transform:rotate(1turn)}}
+#toast{position:fixed;left:50%;bottom:92px;translate:-50% 0;background:var(--ink);color:var(--bg);border-radius:18px;padding:4px 8px 4px 18px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);z-index:5;font-weight:650;min-height:52px}#toast button{color:#7fdca4;font-weight:750;padding:0 12px;min-height:44px}
+@media(min-width:900px){#toast{bottom:28px}}
+</style>
+<dialog id="scandlg" aria-labelledby="sh"><div class="sheet">
+  <div class="top"><h2 id="sh">Scan a barcode</h2><button class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div id="s1" class="step">
+    <div id="cam" hidden><video id="vid" playsinline muted autoplay></video></div>
+    <div class="pic" id="pic" aria-hidden="true"><svg class="i"><use href="#i-scan-barcode"/></svg></div>
+    <p id="smsg"></p>
+    <label class="btn y"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg>Take or choose a photo<input type="file" id="bphoto" accept="image/*"></label>
+    <button type="button" class="btn" id="livebtn">Use live camera</button>
+    <form id="codeform" class="f"><label for="code">Or type the number under the bars</label><div class="code"><input class="in n" id="code" inputmode="numeric" autocomplete="off" placeholder="8 to 13 digits"><button class="btn">Find</button></div></form>
+  </div>
+  <div id="s2" class="step" hidden><div class="spin"></div><p id="busy" style="text-align:center" role="status"></p><button type="button" class="btn" id="stop">Stop</button></div>
+  <div id="s3" class="step" hidden><p id="miss"></p><button type="button" class="btn y" id="typeit">Type it in from the label</button></div>
+</div></dialog>
+
+<dialog id="fooddlg" aria-labelledby="fh"><form class="sheet" id="foodform" novalidate>
+  <div class="top"><h2 id="fh">Food from a label</h2><button type="button" class="x" data-close aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <p class="small soft" id="fmsg" role="status"></p>
+  <label class="f" for="fn">Name<input class="in" id="fn" autocomplete="off"></label>
+  <div class="two"><label class="f" for="fp">Protein (g)<input class="in" id="fp" inputmode="decimal" autocomplete="off"></label><label class="f" for="fper">In every<input class="in" id="fper" inputmode="decimal" autocomplete="off"></label></div>
+  <div class="two"><label class="f" for="fu">Measured in<select class="in" id="fu"><option value="g">grams (g)</option><option value="ml">millilitres (ml)</option></select></label><label class="f" for="fg">One serving, optional<input class="in" id="fg" inputmode="decimal" autocomplete="off" placeholder="e.g. 30"></label></div>
+  <label class="f" for="fc">Barcode, optional<input class="in" id="fc" inputmode="numeric" autocomplete="off"></label>
+  <button class="btn y">Save food</button><button type="button" class="link bad" id="fdel" hidden><svg class="i" aria-hidden="true"><use href="#i-trash-2"/></svg>Remove from my foods</button>
+</form></dialog>
+<div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Undo</button></div>
+<svg hidden aria-hidden="true">
+<!--Icons: Lucide, ISC License-->
+<symbol id="i-egg" viewBox="0 0 24 24"><path d="M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12"/></symbol>
+<symbol id="i-drumstick" viewBox="0 0 24 24"><path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/></symbol>
+<symbol id="i-fish" viewBox="0 0 24 24"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"/></symbol>
+<symbol id="i-milk" viewBox="0 0 24 24"><path d="M8 2h8"/><path d="M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2"/><path d="M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0"/></symbol>
+<symbol id="i-beef" viewBox="0 0 24 24"><path d="M16.4 13.7A6.5 6.5 0 1 0 6.28 6.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3"/><path d="m18.5 6 1.754 3.5a6.48 6.48 0 0 1-1.854 8.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5"/><circle cx="12.5" cy="8.5" r="2.5"/></symbol>
+<symbol id="i-bean" viewBox="0 0 24 24"><path d="M10.165 6.598C9.954 7.478 9.64 8.36 9 9s-1.521.954-2.402 1.165A6 6 0 0 0 8 22c7.732 0 14-6.268 14-14a6 6 0 0 0-11.835-1.402"/><path d="M5.341 10.62a4 4 0 1 0 5.279-5.28"/></symbol>
+<symbol id="i-nut" viewBox="0 0 24 24"><path d="M16.847 5.847 20 9a7.23 7.23 0 0 1 1.551 7.516C21.241 17.352 21 17.932 21 19v1a1 1 0 0 1-1 1h-1c-1.069 0-1.648.242-2.485.552A7.2 7.2 0 0 1 9.002 20l-3.155-3.153"/><path d="M18.21 5.43c-1.71.69-5.07 1.07-6.71 1.07.46 1.38.91 2.74.61 4.88a.88.88 0 0 1-.73.74c-1.78.28-3.54-.17-4.88-.62 0 1.64-.38 5-1.07 6.71-.21.52-.82.55-1.17.12A10 10 0 0 1 18.33 4.26c.43.35.4.97-.12 1.17"/><path d="M4.93 4.93 3 3a.7.7 0 0 1 0-1"/></symbol>
+<symbol id="i-wheat" viewBox="0 0 24 24"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0"/></symbol>
+<symbol id="i-soup" viewBox="0 0 24 24"><path d="M11.248 3c.273.1.808.53.747 1.36-.05.83-.938 1.2-.989 2.02-.06.78.333 1.24.727 1.62"/><path d="M16.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.725 1.62"/><path d="M19.5 12 22 6"/><path d="M4 12a1 1 0 0 0-.99 1.133A9 9 0 0 0 12 21a9 9 0 0 0 8.99-7.867A1 1 0 0 0 20 12z"/><path d="M6.252 3c.268.1.794.53.745 1.36-.06.83-.923 1.2-.993 2.02-.05.78.338 1.24.735 1.62"/><path d="M7 21h10"/></symbol>
+<symbol id="i-salad" viewBox="0 0 24 24"><path d="M19.496 12a2.5 2.5 0 0 0 .399-2.214A2 2 0 0 0 20.32 6.5 2 2 0 0 0 19 3a2 2 0 0 0-1.5.68 2 2 0 0 0-3.287.424 2.5 2.5 0 0 0-3.189 2.06A3 3 0 0 0 12 12l4-4"/><path d="M4 12a1 1 0 0 0-.99 1.133A9 9 0 0 0 12 21a9 9 0 0 0 8.99-7.867A1 1 0 0 0 20 12z"/><path d="M7 21h10"/><path d="M9.85 6.907A3.5 3.5 0 0 0 5.05 12"/></symbol>
+<symbol id="i-banana" viewBox="0 0 24 24"><path d="M4 13c3.5-2 8-2 10 2a5.5 5.5 0 0 1 8 5"/><path d="M5.15 17.89c5.52-1.52 8.65-6.89 7-12C11.55 4 11.5 2 13 2c3.22 0 5 5.5 5 8 0 6.5-4.2 12-10.49 12C5.11 22 2 22 2 20c0-1.5 1.14-1.55 3.15-2.11"/></symbol>
+<symbol id="i-apple" viewBox="0 0 24 24"><path d="M12 6.528V3a1 1 0 0 1 1-1"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></symbol>
+<symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></symbol>
+<symbol id="i-utensils" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/></symbol>
+<symbol id="i-cookie" viewBox="0 0 24 24"><path d="M11 17h.01"/><path d="M11.496 2c.324-.016.558.292.529.615a4 4 0 0 0 4.235 4.368.713.713 0 0 1 .758.757 4 4 0 0 0 4.366 4.237c.323-.03.63.204.614.527a10 10 0 0 1-2.915 6.566A1 1 0 1 1 4.93 4.918 10 10 0 0 1 11.496 2"/><path d="M12 12h.01"/><path d="M16 16h.01"/><path d="M16 3h.01"/><path d="M21 4h.01"/><path d="M21 8h.01"/><path d="M7 14h.01"/><path d="M9 8h.01"/></symbol>
+<symbol id="i-shrimp" viewBox="0 0 24 24"><path d="M10 2a3.28 3.28 0 0 0 3.227 1.798l6.17-.561A1 1 0 1 1 19.614 8H8.5a6.44 6.44 0 0 0-5.63 9.75A6.5 6.5 0 0 0 8.5 21c1.38 0 2-.5 2.5-1"/><path d="M10 8a8.5 8.5 0 0 0 0 8"/><path d="M11 22c-.5-.5-1.12-1-2.5-1a1 1 0 0 1 0-5H12a7 7 0 0 0 7-7V8"/><path d="M13 12h.01"/><path d="M8 16c-2 0-4.5-4-4-6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-scan-barcode" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M17 7v10"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-refrigerator" viewBox="0 0 24 24"><path d="M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M5 10h14"/><path d="M15 7v6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+</svg>
+
+<script>
+{
+const $=i=>document.getElementById(i),show=(e,v)=>{(typeof e=='string'?$(e):e).hidden=!v};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=s=>{const n=parseFloat(String(s??'').replace(',','.'));return isFinite(n)?n:NaN};
+const r1=n=>Math.round(n*10)/10,g=n=>(n>=100?Math.round(n):r1(n))+' g';
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const at=k=>{const[y,m,d]=k.split('-');return new Date(y,m-1,d,12)},shift=(k,n)=>{const d=at(k);d.setDate(d.getDate()+n);return key(d)};
+const today=()=>key(new Date()),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+
+/* ---------- saved data: one document per day, one per food, one for settings ---------- */
+let days={},foods={},goal=null,loaded=false,day=today(),wasToday=today();
+let chain=Promise.resolve(),readyRes;const ready=new Promise(r=>readyRes=r);
+/* Everything lives in this phone's browser storage, under one key. */
+const KEY='protein-local';
+const save=(id,put)=>{put();draw();
+  return chain=chain.then(()=>ready).then(()=>{
+    if(!ls.set(KEY,{days,foods,goal}))note('This phone wouldn’t save that change. Free up some storage, then try again.');return
+  })};
+const setEntry=(k,id,e)=>{e={x:0,...e};const t=k==today()&&goal?{t:goal}:{};
+  return save('e/'+k+'/'+id,()=>{days[k]??={i:{}};days[k].i??={};if(e.x)delete days[k].i[id];else days[k].i[id]=e;Object.assign(days[k],t)})};
+const setFood=f=>save('f/'+f.id,()=>{foods[f.id]=f});
+const dropFood=id=>save('f/'+id,()=>{delete foods[id]});
+const setGoal=n=>save('goal',()=>{goal=n;if(days[today()])days[today()].t=n});
+const entries=k=>Object.entries(days[k]?.i||{}).filter(([,e])=>e&&!e.x).sort((a,b)=>(a[1].at||0)-(b[1].at||0));
+const total=k=>entries(k).reduce((s,[,e])=>s+(+e.p||0),0);
+const goalOf=k=>k==today()?goal:(days[k]?.t||goal);
+const clone=o=>JSON.parse(JSON.stringify(o));
+function open(){
+  const read=()=>{const s=ls.get(KEY);if(s){days=s.days||{};foods=s.foods||{};goal=s.goal||null}loaded=true;draw()};
+  read();readyRes();navigator.storage?.persist?.().catch(()=>{});
+  addEventListener('storage',e=>{if(e.key==KEY)read()});
+}
+
+/* ---------- drawing ---------- */
+const ic=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+/* words in the name, then icon: first match wins */
+const KIND=[[/\b(whey|protein (powder|isolate|shake)|isolate|casein|mass gainer)/i,'dumbbell'],[/nasi (lemak|goreng|ayam|padang|kandar|campur|uduk|kuning|briyani)|fried rice|chicken rice|briyani|biryani|burger|pizza|sandwich|wrap|curry|kari|satay|sate\b|rendang|gado/i,'utensils'],[/soup|laksa|bakso|soto|bihun sup|porridge|bubur/i,'soup'],[/noodle|ramen|\bmee\b|\bmie\b|indomie|maggi/i,'soup'],[/soy ?milk|soya|(almond|oat|coconut) milk/i,'milk'],[/\b(milk ?fish|fish|salmon|tuna|mackerel|tilapia|catfish|sardin|ikan|cod|anchov)/i,'fish'],[/\b(prawn|shrimp|udang|squid|sotong|crab|cumi)/i,'shrimp'],[/peanut butter|\b(nuts?|peanuts?|almond|cashew|kacang)/i,'nut'],[/\b(milk|yogh?urt|susu|kefir|latte|cheese|keju|mozzarella|dutch lady|farm fresh)/i,'milk'],[/\b(eggs?|telur|omelet)/i,'egg'],[/\b(chicken|ayam|turkey|duck|drumstick|nugget)/i,'drumstick'],[/\b(beef|steak|lamb|pork|daging|mutton|sirloin|sausage|ham)\b/i,'beef'],[/\b(tofu|tahu|tempe|tempeh|soy|beans?|lentil|chickpea|edamame|peas)/i,'bean'],[/\b(rice|nasi|oats?|bread|roti|pasta|cereal|wheat)/i,'wheat'],[/banana|pisang/i,'banana'],[/apple|fruit|avocado/i,'apple'],[/salad|broccoli|spinach|vegetable|potato/i,'salad'],[/cookie|biscuit|\bbar\b|chocolate/i,'cookie']];
+const kind=n=>(KIND.find(k=>k[0].test(n))||[0,'utensils'])[1];
+const tile=n=>`<span class="tile">${ic(kind(n))}</span>`;
+const nice=k=>k==today()?'Today':k==shift(today(),-1)?'Yesterday':at(k).toLocaleDateString('en-GB',{weekday:'long'});
+const dm=k=>at(k).toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+let tab='today',range=7;
+const C2=2*Math.PI*14;
+const lvl=(x,G)=>{if(!G||!x)return'';const p=Math.round(x/G*100);return p>=80?'hi':p>=40?'mid':'lo'};
+function drawArc(t,G){const f=G?Math.min(1,t/G):0,c=$('arc');c.setAttribute('class',lvl(t,G));c.style.opacity=f?1:0;c.style.strokeDasharray=`${750*f} 1000`}
+function draw(){
+  const t=total(day),G=goalOf(day),p=G?t/G*100:0,E=entries(day),T=today();
+  $('dayname').textContent=nice(day);$('daydate').textContent=day==T||day==shift(T,-1)?at(day).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}):dm(day);
+  const mon=shift(day,-((at(day).getDay()+6)%7)),W=[0,1,2,3,4,5,6].map(i=>shift(mon,i));
+  $('strip').innerHTML=`<button data-w="-7" aria-label="Previous week">${ic('chevron-left')}</button>`+W.map(k=>{const q=total(k),z=goalOf(k)?Math.min(1,q/goalOf(k)):0;return`<button data-d="${k}" class="${k==day?'on':''}" ${k>T?'disabled':''} ${k==day?'aria-current="date"':''} aria-label="${at(k).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}, ${g(q)}">${at(k).toLocaleDateString('en-GB',{weekday:'short'}).slice(0,3)}<span class="ring n"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/>${z?`<circle class="${lvl(q,goalOf(k))}" cx="16" cy="16" r="14" stroke-dasharray="${z*C2} 200"/>`:''}</svg>${at(k).getDate()}</span></button>`}).join('')+`<button data-w="7" aria-label="Next week" ${W[6]>=T?'disabled':''}>${ic('chevron-right')}</button>`;
+  if(loaded||E.length||goal){
+    $('pct').innerHTML=G?`${Math.round(p)}<small>%</small>`:`${t>=100?Math.round(t):r1(t)}<small>g</small>`;
+    $('eaten').textContent=G?`${g(t)} of ${g(G)}`:'protein '+(day==T?'today':'that day');
+    $('togo').textContent=!G?'':t>=G?(t-G>=1?`Target hit, ${g(t-G)} over`:'Target hit'):`${g(G-t)} to go`;
+    $('garc').setAttribute('aria-label',G?`${Math.round(p)}% of target`:'No target set');
+    const b=$('goalbtn');show(b,loaded||!!goal);b.className=goal?'':'first';b.innerHTML=goal?`Target ${g(goal)} ${ic('pencil')}`:'Set your daily target';
+  }
+  drawArc(t,G);
+  $('loghead').textContent=day==T?'Eaten today':day==shift(T,-1)?'Eaten yesterday':'Eaten on '+dm(day);show('loghead',E.length);
+  const part=e=>{if(!e.at||key(new Date(e.at))!=day)return'Logged later';const h=new Date(e.at).getHours();return h<12?'Morning':h<18?'Afternoon':'Evening'},M={};
+  E.forEach(([id,e],i)=>(M[part(e)]??=[]).push([id,e,i]));
+  $('log').innerHTML=Object.entries(M).map(([n,L])=>`<p class="grp n"><span>${n}</span><span>${g(L.reduce((s,x)=>s+(+x[1].p||0),0))}</span></p><ul>${L.map(([id,e,i])=>`<li><button class="row" data-e="${esc(id)}">${tile(e.n)}<span><b>${esc(e.n)}</b><small class="n">${esc(amount(e))}</small></span><span class="p n">${g(+e.p||0)}</span></button></li>`).join('')}</ul>`).join('');
+  show('logempty',loaded&&!E.length);$('emptyh').textContent=day==T?'Nothing logged yet':'Nothing logged this day';
+  const seen=new Set,R=[];for(const k of Object.keys(days).sort().reverse()){for(const[,e]of entries(k).reverse())if(!seen.has(e.n)&&R.length<10){seen.add(e.n);R.push(e)}if(R.length>9)break}
+  recents=R;show('againbox',R.length>0&&day<=T);
+  $('again').innerHTML=R.slice(0,8).map((e,i)=>`<button data-r="${i}" aria-label="Add ${esc(e.n)}, ${esc(r1(e.a))} ${esc(e.u)}"><b>${esc(e.n)}</b><span class="n">${esc(r1(e.a))} ${esc(e.u)}, ${g(e.p)} protein</span><span class="plus">${ic('plus')}</span></button>`).join('');
+  drawHist();drawFoods();if($('adddlg').open&&!$('q').value.trim())search();
+}
+function drawHist(){
+  const T=today(),W=[...Array(range)].map((_,i)=>shift(T,i-range+1)),v=W.map(total),L=W.filter((k,i)=>v[i]>0),any=Object.keys(days).some(k=>total(k)>0);
+  show('hist',any);show('histempty',loaded&&!any);if(!any)return;
+  const top=Math.max(...v,goal||0,1)*1.12,hit=W.filter((k,i)=>v[i]&&goalOf(k)&&v[i]>=goalOf(k)).length,avg=L.length?v.reduce((a,b)=>a+b,0)/L.length:0,ok=(k,x)=>lvl(x,goalOf(k));
+  $('hist').innerHTML=`<div class="stats n"><div><b>${Math.round(avg)}<small> g</small></b><span class="soft small">daily average</span></div><div><b>${goal?hit:L.length}<small> of ${goal?L.length:range}</small></b><span class="soft small">${goal?'days on target':'days logged'}</span></div></div>
+  ${goal?`<p class="chead n"><i></i>Target ${g(goal)}</p>`:'<p class="chead"></p>'}
+  <div class="chart n" style="--gap:${range==7?10:3}px" role="img" aria-label="Protein per day, last ${range} days"><div class="bars ${range>7?'tight':''}">${v.map((x,i)=>`<i class="${x?ok(W[i],x)+(x/top<.2?' low':''):'none'}" style="height:${x/top*100}%">${range==7&&x?`<span>${Math.round(x)}</span>`:''}</i>`).join('')}</div>${goal?`<div class="tline" style="top:${180*(1-goal/top)}px"></div>`:''}
+  <div class="xs ${range>7?'ends':''}">${range==7?W.map(k=>`<span>${at(k).toLocaleDateString('en-GB',{weekday:'short'})}</span>`).join(''):`<span>${dm(W[0])}</span><span>Today</span>`}</div></div>${goal?'<ul class="lkey" aria-label="Bar colours, by share of target"><li class="lo"><i></i>Under 40%</li><li class="mid"><i></i>40–79%</li><li class="hi"><i></i>80%+</li></ul>':''}
+  <h3 style="margin-top:32px">Day by day</h3><ul>${W.map((k,i)=>[k,v[i]]).filter(x=>x[1]).reverse().map(([k,x])=>{const G=goalOf(k);return`<li><button class="row dayrow" data-d="${k}"><span><b>${nice(k)}${k<shift(T,-1)?', '+dm(k):''}</b>${G?`<span class="meter" style="display:block"><i class="${ok(k,x)}" style="width:${Math.min(100,x/G*100)}%"></i></span>`:''}</span><span class="p n">${g(x)}${G?` <i>${Math.round(x/G*100)}%</i>`:''}</span>${ic('chevron-right')}</button></li>`}).join('')}</ul>`;
+}
+let flist='',shown=[];
+const GROUP=[['Meat and fish',/^(drumstick|beef|fish|shrimp)$/],['Eggs and dairy',/^(egg|milk)$/],['Protein powder',/^dumbbell$/],['Plants and grains',/./]];
+const grp=f=>GROUP.findIndex(x=>x[1].test(/^soy milk/i.test(f.n)?'bean':kind(f.n)));
+const serving=f=>{const a=f.g||100;return f.gl?`1 ${f.gl}, ${r1(a)} ${f.u}`:`${r1(a)} ${f.u}`};
+function drawFoods(){
+  const M=Object.values(foods).sort((a,b)=>String(a.n).localeCompare(String(b.n))),l=flist||(M.length||!loaded?'mine':'common');
+  document.querySelectorAll('#fseg button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.list==l);if(b.dataset.list=='mine')b.textContent=M.length?`Saved (${M.length})`:'Saved'});
+  shown=l=='mine'?M:DB.filter(f=>f.top);
+  const li=(f,i)=>`<li class="food"><button class="row" data-f="${i}">${tile(f.n)}<span><b>${esc(f.n)}</b><small class="n">${esc(serving(f))}</small></span><span class="p n">${g((f.g||100)*f.p/100)}</span></button><button class="q" data-q="${i}" aria-label="Add ${esc(serving(f))} of ${esc(f.n)}">${ic('plus')}</button></li>`;
+  $('mine').innerHTML=l=='mine'?`<ul>${M.map(li).join('')}</ul>`:GROUP.map(([n],k)=>{const L=shown.map((f,i)=>[f,i]).filter(x=>grp(x[0])==k);return L.length?`<h3 class="fh">${n}</h3><ul>${L.map(x=>li(...x)).join('')}</ul>`:''}).join('');
+  show('mineempty',l=='mine'&&loaded&&!M.length);show('credit',l=='common')}
+let recents=[];
+const short=s=>String(s).length>26?String(s).slice(0,25).trim()+'…':String(s);
+const pl=(w,n)=>w+(n>1&&!/s$/.test(w)?'s':'');
+const amount=e=>{const c=e.g&&e.gl?e.a/e.g:0;return r1(+e.a)+' '+e.u+(c&&Math.abs(c*2-Math.round(c*2))<.02?`, ${c==.5?'½':r1(c)} ${pl(e.gl,c)}`:'')};
+function note(t){$('note').textContent=t||'';show('note',!!t)}
+let undoFn,tTimer;function toast(t,fn){$('tt').textContent=t;undoFn=fn;show('undo',!!fn);show('toast',true);clearTimeout(tTimer);tTimer=setTimeout(()=>show('toast',false),6000)}
+function go(t){tab=t;document.body.dataset.tab=t;for(const x of['today','history','foods'])show('p-'+x,x==t);document.querySelectorAll('.tab').forEach(b=>b.dataset.tab==t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();scrollTo(0,0)}
+
+/* ---------- finding a food ---------- */
+let DB=[];
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+fetch('foods.json').then(r=>r.json()).then(j=>{DB=j.map(([n,p,a,w,l,u])=>({n,p,u:u||'g',g:w,gl:l||'',k:' '+norm(n+' '+(a||'')).replace(/[^a-z0-9%.]+/g,' '),top:a!=null,s:'USDA'}));search();drawFoods()}).catch(()=>note('The built-in food list did not load. Online lookup and scanning still work.'));
+function parse(q){
+  const parts=q.split(/\s*[,\n+;]\s*(?!\d+\s*%)|\s+(?:and|dan|&)\s+(?=\d)/i).filter(s=>s.trim()),s0=(parts[0]||'').trim();let s=s0,a=null,u=null,c=null,m;
+  if(m=s.match(/(^|\s)(\d+(?:[.,]\d+)?)\s*(kg|g|gr|gram|grams|ml|l|litres?|liters?|cl|oz|lbs?)(?=\s|$)/i)){const k=m[3].toLowerCase(),n=num(m[2]);[a,u]=k=='kg'?[n*1000,'g']:k[0]=='g'?[n,'g']:k=='ml'?[n,'ml']:k=='cl'?[n*10,'ml']:k=='oz'?[n*28.35,'g']:/^lb/.test(k)?[n*453.6,'g']:[n*1000,'ml'];s=s.replace(m[0],' ')}
+  else if(m=s.match(/^(\d+(?:[.,]\d+)?|half|a|an|one|two|three|four|satu|dua|tiga|½)\s*x?\s+(?=\S)/i)){const w={half:.5,'½':.5,a:1,an:1,one:1,satu:1,two:2,dua:2,three:3,tiga:3,four:4}[m[1].toLowerCase()];c=w??num(m[1]);s=s.slice(m[0].length)}
+  s=s.replace(/^\s*(of)\s+/i,'').trim();const bare=c!=null?s.replace(/^(scoops?|slices?|pieces?|pcs|cups?|glass(es)?|bowls?|plates?|servings?|packets?|tubs?|tbsp|biji|keping|gelas|mangkuk|pinggan)\s+(of\s+)?/i,''):s;
+  return{name:bare,full:s,a:a&&r1(a),u,c,rest:parts.slice(1).join(', ')};
+}
+const has=(k,t)=>{const s=t.length>3?t.replace(/(es|s)$/,''):t;k+=' ';return[t,s,s+'s',s+'es'].some(x=>k.includes(' '+x+' '))?3:k.includes(' '+t)||k.includes(' '+s)?2:t.length>3&&k.includes(t)?1:0};
+let hits=[],P={};
+const row=(attr,n,sub,p)=>`<li><button class="row" ${attr}>${tile(n)}<span><b>${esc(n)}</b><small class="n">${sub}</small></span><span class="p n">${p}</span></button></li>`;
+function search(){
+  P=parse($('q').value);const T=norm(P.name).split(/[^a-z0-9%.]+/).filter(Boolean);
+  const my=Object.values(foods).map(f=>({...f,mine:true,k:' '+norm(f.n+' '+(f.b||'')).replace(/[^a-z0-9%.]+/g,' ')}));
+  hits=!T.length?[]:[...my,...DB].map((f,i)=>{let s=0;for(const t of T){const h=has(f.k,t);if(!h)return null;s+=h*4}
+    if(f.k.startsWith(' '+T[0]))s+=3;if(P.u=='ml'&&f.u=='ml')s+=2;s+=f.mine?14:f.top?9:0;if(/\b(raw|uncooked|dry)\b/.test(f.k)&&!T.some(t=>/raw|dry|mentah|uncooked/.test(t)))s-=2;return[s-(f.top?i/50:f.n.length/40),f]}).filter(Boolean).sort((a,b)=>b[0]-a[0]).slice(0,8).map(x=>x[1]);
+  show('addhint',!T.length);show('rechead',!T.length&&recents.length>0);
+  $('found').innerHTML=!T.length?recents.map((e,i)=>row(`data-r="${i}"`,e.n,esc(amount(e)),g(e.p))).join(''):hits.map((f,i)=>{const a=wanted(f),c=P.a||!f.gl?'':`, ${P.c==.5?'½':esc(r1(P.c||1))} ${esc(pl(f.gl,P.c||1))}`;return row(`data-h="${i}"`,f.n,`${esc(r1(a))} ${esc(P.u||f.u)}${c}${f.mine?', saved':''}`,g(a*f.p/100))}).join('')+`<li><button class="row web" data-web><span class="tile">${ic('globe')}</span><span><b>Search online for “${esc(short(P.full||P.name))}”</b><small>${hits.length?'If it isn’t in the list above':'Not in the built-in list'}</small></span></button></li>`;
+}
+const wanted=f=>P.a||(P.c||1)*(f.g||100);
+function openAdd(){$('q').value='';search();$('adddlg').showModal();$('q').focus()}
+
+/* ---------- amount sheet ---------- */
+let sel=null,edit=null,fromQ=false;
+function pick(f,a,o={}){edit=o.edit||null;fromQ=!!o.q;const u=o.u||f.u;sel={...f,u,fu:f.fu||f.u};
+  $('an').textContent=f.n;$('aicon').innerHTML=ic(kind(f.n));$('amt').value=r1(a);$('aunit').textContent=u;
+  const G=f.g&&f.g!=100||f.gl?f.g:0,opts=G?[.5,1,2,3].map(n=>[r1(G*n),`${n==.5?'½':n} ${pl(f.gl||'serving',n)}`]):[50,100,150,200,250].map(n=>[n,n+' '+u]);
+  $('picks').innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${v}">${esc(l)}</button>`).join('');
+  const src=$('asrc');src.textContent=`${r1(f.p)} g protein per 100 ${f.fu||f.u}. `+(f.s=='USDA'?'Source: USDA.':f.s=='label'?'From the label you saved.':'');
+  if(f.s&&!/^(USDA|label)$/.test(f.s)){src.append(f.est?'Estimate, source: ':'Source: ');if(/^https?:\/\//.test(f.l||'')){const a=document.createElement('a');a.href=f.l;a.target='_blank';a.rel='noopener';a.textContent=f.s;src.append(a)}else src.append(f.s);src.append('. ')}
+  if(u!=(f.fu||f.u))src.append(' Counting 1 ml as 1 g.');
+  show('adel',!!edit);show('afix',!f.fixed);
+  live();if(!$('amtdlg').open)$('amtdlg').showModal();if(matchMedia('(hover:hover)').matches)$('amt').select();else $('an').focus({preventScroll:true})}
+function live(){const a=num($('amt').value),p=a>0?a*sel.p/100:0,d=edit?edit.k:day,G=goalOf(d),was=total(d)-(edit?+days[edit.k].i[edit.id].p||0:0),now=was+p;
+  $('ap').textContent=g(p);show('prebar',!!G);if(G){$('prebar').className='pre '+lvl(now,G);const m=Math.max(G,now);$('pre1').style.width=was/m*100+'%';$('pre2').style.width=p/m*100+'%'}
+  const day_=d==today()?'Today':nice(d);$('ash').textContent=G?`${day_} goes from ${Math.round(was/G*100)}% to ${Math.round(now/G*100)}% of target`:`${day_} comes to ${g(now)}`;
+  $('asave').textContent=edit?'Save changes':`Add ${g(p)}`+(d==today()?'':` to ${nice(d)}`);
+  $('picks').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v==a))}
+$('amt').oninput=live;
+$('picks').onclick=e=>{const v=e.target.dataset?.v;if(v){$('amt').value=v;live()}};
+$('amtdlg').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(!b)return;const a=num($('amt').value)||0,s=a<30||(a==30&&b.dataset.step<0)?5:10;$('amt').value=Math.max(5,r1(a+s*b.dataset.step));live()});
+const entry=(f,a,u)=>({n:f.n,a:r1(a),u,p:Math.round(a*f.p)/100,q:f.p,qu:f.fu||u,s:f.s||'',l:f.l||'',g:f.g||0,gl:f.gl||'',est:!!f.est});
+function put(en){const id=uid(),k=day;setEntry(k,id,{...en,at:Date.now()});toast(`Added ${g(en.p)} protein`+(k==today()?'':` to ${nice(k)}`),()=>setEntry(k,id,{x:1}))}
+$('amtform').onsubmit=e=>{e.preventDefault();const a=num($('amt').value);if(!(a>0)){$('amt').focus();return}
+  const en=entry(sel,a,sel.u);
+  if(edit){const old=clone(days[edit.k].i[edit.id]),{k,id}=edit;setEntry(k,id,{...en,at:old.at});toast('Changes saved',()=>setEntry(k,id,old))}else put(en);
+  $('amtdlg').close();
+  if(fromQ&&P.rest){$('q').value=P.rest;search();if($('adddlg').open)$('q').focus()}else{if($('adddlg').open)$('adddlg').close();if(!edit&&tab!='today')go('today')}};
+$('adel').onclick=()=>{const{k,id}=edit,old=clone(days[k].i[id]);setEntry(k,id,{x:1});$('amtdlg').close();toast('Deleted',()=>setEntry(k,id,old))};
+$('afix').onclick=()=>{const f=sel;$('amtdlg').close();form({...f,u:f.fu||f.u},'Correct the values and save. Your version is used from now on.')};
+
+/* ---------- label form and my foods ---------- */
+let fid=null,after=null;
+function form(f={},msg='',then=true){fid=f.id||null;after=then;$('fn').value=f.n||'';$('fp').value=f.p!=null?r1(f.p):'';$('fper').value=f.per||100;$('fu').value=f.u=='ml'?'ml':'g';$('fg').value=f.g&&(f.gl||f.g!=100)?f.g:'';$('fc').value=f.c||'';$('fmsg').textContent=msg||'Copy the numbers from the nutrition table.';show('fdel',!!(fid&&foods[fid]));form.gl=f.gl||'';$('fooddlg').showModal()}
+$('foodform').onsubmit=e=>{e.preventDefault();const p=num($('fp').value),per=num($('fper').value),n=$('fn').value.trim();
+  if(!n||!(p>=0)||!(per>0)||p>per){$('fmsg').textContent=p>per?'Protein can’t be more than the amount it’s in. Check both numbers.':'Fill in the name, the protein and the amount it’s in.';return}
+  const c=$('fc').value.replace(/\D/g,''),sv=num($('fg').value);
+  const f={id:fid&&foods[fid]?fid:c?'c'+pad(c):uid(),n,p:Math.round(p/per*1e4)/100,u:$('fu').value,s:'label',l:'',c:c?pad(c):'',g:sv>0?sv:0,gl:sv>0?(form.gl||'serving'):'',est:false};
+  setFood(f);$('fooddlg').close();search();if(after)pick(f,f.g||100)};
+$('fdel').onclick=()=>{const f=foods[fid];dropFood(f.id);search();$('fooddlg').close();toast('Removed from my foods',()=>setFood(f))};
+$('newfood').onclick=$('bylabel').onclick=()=>{pend='';$('q').value='';search();form({c:''})};
+
+/* ---------- Open Food Facts ---------- */
+let ctl;const FIELDS='code,product_name,brands,quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,nutriments';
+async function get(u){ctl=new AbortController;const t=setTimeout(()=>ctl.abort('slow'),15000);try{const r=await fetch(u,{signal:ctl.signal});if(r.status==404)return null;if(!r.ok)throw{code:r.status==429?'busy':'down'};return await r.json()}finally{clearTimeout(t)}}
+const why=e=>!navigator.onLine?'You’re offline. Connect to the internet and try again, or type the label in.':e?.code=='busy'?'Too many lookups at once. Wait a minute and try again.':'Open Food Facts didn’t answer. Try again, or type the label in.';
+function toFood(p){
+  const N=p?.nutriments||{},sv=num(p?.serving_quantity);let x=num(N.proteins_100g);if(!(x>=0)&&num(N.proteins_serving)>=0&&sv>0)x=num(N.proteins_serving)/sv*100;
+  const b=(Array.isArray(p?.brands)?p.brands[0]||'':String(p?.brands||'').split(',')[0]).replace(/^[a-z]{2}:/,'').trim(),m=String(p?.product_name||'').trim();
+  if(!(x>=0&&x<=100)||!m)return null;
+  const ml=/^(ml|l|cl|dl)$/i.test(p.serving_quantity_unit||p.product_quantity_unit||'')||/\d\s*(ml|cl|l|litres?|liters?)\b/i.test((p.serving_size||'')+' '+(p.quantity||'')),c=pad(String(p.code||''));
+  return{id:'c'+c,n:(b&&!norm(m).includes(norm(b))?b+' '+m:m).slice(0,90),p:Math.round(x*100)/100,u:ml?'ml':'g',g:sv>0&&sv<3000?r1(sv):0,gl:sv>0&&sv<3000?'serving':'',s:'Open Food Facts',l:'https://world.openfoodfacts.org/product/'+encodeURIComponent(p.code),est:false,c}}
+const step=n=>['s1','s2','s3'].forEach((s,i)=>show(s,i==n-1));
+function busy(h,t){$('sh').textContent=h;$('busy').textContent=t;step(2);if(!$('scandlg').open)$('scandlg').showModal()}
+function missed(t,h='Not found yet'){$('sh').textContent=h;$('miss').textContent=t;step(3);if(!$('scandlg').open)$('scandlg').showModal()}
+async function web(){const q=P.name.replace(/[^\p{L}\p{N}% ]+/gu,' ').trim();if(!q)return;pend='';busy('Searching online',`Looking for “${q}” on Open Food Facts.`);
+  try{const E=encodeURIComponent(q);let L;
+    try{L=(await get(`https://search.openfoodfacts.org/search?q=${E}&page_size=24&fields=${FIELDS}`))?.hits}catch(e){if($('scandlg').open==false)return}
+    if(!L)L=(await get(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${E}&json=1&page_size=24&fields=${FIELDS}`))?.products;
+    if(!$('scandlg').open)return;
+    const seen=new Set;L=(L||[]).map(toFood).filter(f=>f&&!seen.has(f.n+f.p)&&seen.add(f.n+f.p)).slice(0,10);
+    if(!L.length)return missed(`No product called “${q}” with a protein value was found. This database covers packaged products, so for a home-cooked or stall dish, type in your best figure.`);
+    $('scandlg').close();if(!$('adddlg').open)$('adddlg').showModal();hits=L;
+    $('found').innerHTML=`<li class="soft small" style="padding:8px 0">Packaged products matching “${esc(q)}”</li>`+L.map((f,i)=>row(`data-h="${i}"`,f.n,`${esc(r1(wanted(f)))} ${esc(P.u||f.u)}`,g(wanted(f)*f.p/100))).join('')}
+  catch(e){if($('scandlg').open)missed(why(e))}}
+
+/* ---------- barcodes ---------- */
+let pend='',stream=null,loop=0;
+const pad=c=>c.replace(/^0+/,'').padStart(13,'0');
+const okCode=c=>{if(!/^(\d{8}|\d{12,14})$/.test(c))return false;const d=[...c].map(Number),k=d.pop();return(10-d.reverse().reduce((s,x,i)=>s+x*(i%2?1:3),0)%10)%10==k};
+const lib=u=>new Promise((y,n)=>{const s=document.createElement('script');s.src=u;s.onload=y;s.onerror=n;document.head.append(s)});
+let readers;const getReaders=()=>readers??=(async()=>{const R=[];
+  try{if('BarcodeDetector'in window&&(await BarcodeDetector.getSupportedFormats()).includes('ean_13')){const b=new BarcodeDetector({formats:['ean_13','ean_8','upc_a']});R.push(async c=>(await b.detect(c)).map(x=>x.rawValue))}}catch{}
+  try{await lib('zbar.js');await zbarWasm.getInstance();R.push(async(c,x)=>(await zbarWasm.scanImageData(x.getImageData(0,0,c.width,c.height))).map(s=>s.decode()))}
+  catch{}
+  return R})();
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+async function decode(src,w,h,max){const k=Math.min(1,max/Math.max(w,h));cv.width=w*k|0;cv.height=h*k|0;if(!cv.width)return null;cx.drawImage(src,0,0,cv.width,cv.height);
+  for(const r of await getReaders()){try{const c=(await r(cv,cx)).find(okCode);if(c)return c}catch{}}return null}
+const loadImg=f=>new Promise((y,n)=>{const i=new Image;i.onload=()=>y(i);i.onerror=n;i.src=URL.createObjectURL(f)});
+function stopCam(){clearTimeout(loop);loop=0;stream?.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null;show('cam',false);show('pic',true)}
+async function startCam(){
+  if(!navigator.mediaDevices?.getUserMedia)return camOff();
+  $('livebtn').disabled=true;
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});if(!$('scandlg').open){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;$('vid').srcObject=s;show('cam',true);show('pic',false);show('livebtn',false);$('smsg').textContent='Hold the barcode inside the box. It’s picked up by itself.';await $('vid').play().catch(()=>{});
+    const run=async()=>{if(!stream)return;const v=$('vid'),c=v.videoWidth?await decode(v,v.videoWidth,v.videoHeight,1000):null;if(!stream)return;if(c){stopCam();navigator.vibrate?.(60);lookup(c)}else loop=setTimeout(run,140)};loop=setTimeout(run,300)}
+  catch(e){camOff(e)}finally{$('livebtn').disabled=false}}
+function camOff(e){show('livebtn',false);$('smsg').textContent='Live camera isn’t available here, but a photo works just as well. Get close, with the whole barcode in frame.'}
+$('livebtn').onclick=startCam;
+function openScan(){pend='';show('pic',true);$('sh').textContent='Scan a barcode';$('code').value='';show('livebtn',!!navigator.mediaDevices?.getUserMedia);show('cam',false);$('smsg').textContent='Take a clear, close photo with the whole barcode in frame.';step(1);$('scandlg').showModal();getReaders();startCam()}
+$('scandlg').addEventListener('close',()=>{stopCam();ctl?.abort('closed')});
+$('stop').onclick=()=>$('scandlg').close();
+$('codeform').onsubmit=e=>{e.preventDefault();const c=$('code').value.replace(/\D/g,'');okCode(c)?(stopCam(),lookup(c)):$('smsg').textContent='That number doesn’t check out. Type all 8, 12 or 13 digits under the bars.'};
+$('bphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stopCam();busy('Reading the barcode','Finding the bars in your photo.');
+  let i;try{i=await loadImg(f)}catch{return missed('That photo couldn’t be opened. Try another one.')}
+  const w=i.naturalWidth,h=i.naturalHeight;let c=null;for(const m of[1600,1000,2400,640])if(c=await decode(i,w,h,m))break;
+  if(!$('scandlg').open)return;
+  if(!$('scandlg').open)return;
+  if(okCode(c||''))return lookup(c);
+  $('sh').textContent='Scan a barcode';$('smsg').textContent='Couldn’t read that barcode. Try closer, flat and well lit, or type the number.';step(1)};
+async function lookup(c){const k=pad(c),mine=Object.values(foods).find(f=>f.c==k);pend=k;
+  if(mine){$('scandlg').close();return pick(mine,mine.g||100)}
+  busy('Finding the product',`Looking up barcode ${c}.`);
+  try{const j=await get(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${FIELDS}`);if(!$('scandlg').open)return;
+    const f=j?.product&&toFood({...j.product,code:j.product.code||c});
+    if(!f)return missed(j?.product?.product_name?`${j.product.product_name} is listed, but without its protein. Type it in once and this barcode works from then on.`:`Barcode ${c} isn’t in the database yet. Type in the label once and this barcode works from then on.`);
+    f.c=k;f.id='c'+k;setFood(f);$('scandlg').close();pick(f,f.g||100)}
+  catch(e){if($('scandlg').open)missed(why(e))}}
+$('typeit').onclick=()=>{$('scandlg').close();form({n:pend?'':P.name,c:pend})};
+
+/* ---------- target ---------- */
+function openGoal(){$('goal').value=goal||100;show('goalerr',false);$('goaldlg').showModal();if(matchMedia('(hover:hover)').matches)$('goal').select()}
+$('goalbtn').onclick=openGoal;
+$('goaldlg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)$('goal').value=Math.min(500,Math.max(5,(num($('goal').value)||0)+ +b.dataset.g))});
+$('goalform').onsubmit=e=>{e.preventDefault();const n=num($('goal').value);if(!(n>=1&&n<=500)){show('goalerr',true);$('goal').focus();return}$('goaldlg').close();setGoal(Math.round(n))};
+
+/* ---------- wiring ---------- */
+const on=(id,k,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest(`[data-${k}]`);if(b&&!b.disabled)fn(b.dataset[k])});
+const asFood=e=>({n:e.n,p:e.q,u:e.u,fu:e.qu,s:e.s,l:e.l,g:e.g,gl:e.gl,est:e.est});
+$('q').oninput=search;
+const other=f=>P.u&&P.u!=f.u?P.u:undefined;
+$('find').onsubmit=e=>{e.preventDefault();if(!P.name)return;hits[0]?pick(hits[0],wanted(hits[0]),{q:true,u:other(hits[0])}):web()};
+on('found','h',i=>{const f=hits[i];if(f.s=='Open Food Facts'&&!f.mine){const keep=[...hits];setFood(f);hits=keep}pick(f,wanted(f),{q:true,u:other(f)})});on('found','web',web);on('found','r',i=>pick(asFood(recents[i]),recents[i].a));
+on('again','r',i=>{const{n,a,u,p,q,qu,s,l,g,gl,est}=recents[i];put({n,a,u,p,q,qu:qu||u,s:s||'',l:l||'',g:g||0,gl:gl||'',est:!!est})});
+on('log','e',id=>{const e=days[day].i[id];pick({...asFood(e),fixed:true},e.a,{edit:{k:day,id}})});
+on('mine','f',i=>pick(shown[i],shown[i].g||100));on('mine','q',i=>{const f=shown[i];put(entry(f,f.g||100,f.u))});
+$('fseg').onclick=e=>{const b=e.target.closest('button');if(b){flist=b.dataset.list;drawFoods()}};
+on('strip','d',k=>{day=k;draw()});on('strip','w',n=>{const k=shift(day,+n);day=k>today()?today():k;draw()});
+on('hist','d',k=>{day=k;draw();go('today')});
+$('rseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;range=+b.dataset.range;document.querySelectorAll('#rseg button').forEach(x=>x.setAttribute('aria-pressed',x==b));drawHist()};
+document.querySelector('.dock').onclick=e=>{const b=e.target.closest('.tab');if(b){if(b.dataset.tab=='today'&&tab=='today'&&day!=today()){day=today();draw()}go(b.dataset.tab)}};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=openAdd);document.querySelectorAll('[data-scan]').forEach(b=>b.onclick=openScan);
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target==d)d.close()}));
+$('undo').onclick=()=>{undoFn?.();show('toast',false)};
+const roll=()=>{if(today()!=wasToday){if(day==wasToday)day=today();wasToday=today();draw()}};setInterval(roll,30000);document.addEventListener('visibilitychange',roll);
+const F=['q','goal','amt','fn','fp','fper','fu','fg','fc','code'];
+const start=s=>{if(s?.v){F.forEach(i=>$(i).value=s.v[i]??'');day=s.day||day;if(s.tab)go(s.tab);const O=s.opens||[];if(O.includes('adddlg')){$('adddlg').showModal()}search();if(O.includes('amtdlg')&&s.sel&&!s.edit)pick(s.sel,num(s.v.amt)||100,{q:s.fromQ});else if(O.includes('fooddlg')){fid=s.fid;after=true;$('fooddlg').showModal()}else if(O.includes('goaldlg'))$('goaldlg').showModal()}draw();open()};
+start({});
+
+/* ---------- backup, install, offline ---------- */
+$('bsave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'protein-tracker',days,foods,goal})],{type:'application/json'}));a.download=`protein-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);toast('Backup saved to your downloads')};
+$('bload').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const b=JSON.parse(await f.text());if(b.app!='protein-tracker')throw 0;
+    const S=(o,z)=>({...o,n:String(o.n||'').slice(0,90),u:o.u=='ml'?'ml':'g',s:String(o.s||''),l:String(o.l||''),g:+o.g||0,gl:String(o.gl||''),p:+o.p||0,...z(o)});let c=0;
+    for(const[k,d]of Object.entries(b.days||{})){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;days[k]??={i:{}};days[k].i??={};if(+d.t)days[k].t=+d.t;for(const[id,o]of Object.entries(d.i||{}))if(o&&!o.x){days[k].i[id]=S(o,o=>({x:0,a:+o.a||0,q:+o.q||0,qu:o.qu=='ml'?'ml':'g',at:+o.at||0,est:!!o.est}));c++}}
+    for(const[id,o]of Object.entries(b.foods||{}))foods[id]=S(o,o=>({id,c:String(o.c||'').replace(/\D/g,''),est:!!o.est}));
+    await save('restore',()=>{if(+b.goal)goal=+b.goal});toast(`Restored ${c} ${c==1?'entry':'entries'}`)}
+  catch{toast('That isn’t a protein tracker backup')}};
+let prompt_;addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;show('install',true)});addEventListener('appinstalled',()=>show('install',false));
+$('install').onclick=()=>{prompt_?.prompt();show('install',false)};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

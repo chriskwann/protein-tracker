@@ -1,0 +1,4 @@
+Food values: USDA FoodData Central (SR Legacy, public domain), via the TempoLife food dataset, tempolife.app, CC BY 4.0.
+Barcode and online results: Open Food Facts, openfoodfacts.org, Open Database License (ODbL).
+Barcode reader (zbar.js): @undecaf/zbar-wasm 0.11.0, LGPL-2.1, github.com/undecaf/zbar-wasm.
+Icons: Lucide, ISC License. Font (font.woff2): Plus Jakarta Sans, SIL Open Font License 1.1.
