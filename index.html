@@ -365,7 +365,7 @@ function draw(){
   recents=R;const ML=mealList();show('againbox',R.length+ML.length>0&&day<=T);
   $('again').innerHTML=ML.map(m=>`<button data-meal="${esc(m.id)}" aria-label="Add ${esc(m.n)}"><b>${esc(m.n)}</b><span class="n">${foodsN(m)}, ${g(mealP(m))} protein</span><span class="plus">${ic('plus')}</span></button>`).join('')+R.slice(0,8).map((e,i)=>`<button data-r="${i}" aria-label="Add ${esc(e.n)}, ${esc(r1(e.a))} ${esc(e.u)}"><b>${esc(e.n)}</b><span class="n">${esc(r1(e.a))} ${esc(e.u)}, ${g(e.p)} protein</span><span class="plus">${ic('plus')}</span></button>`).join('');
   const sk=streak();show('streak',sk.now>0&&day==T);$('streak').innerHTML=`${ic('flame')}${sk.now} ${sk.now==1?'day':'days'}`;$('streak').setAttribute('aria-label',`${sk.now} day streak. Open history`);
-  const left=goal?goal-total(T):0;show('ideabtn',loaded&&day==T&&left>=3);$('ideabtn').innerHTML=`${ic('lightbulb')}Ideas for ${left>45?'your next meal':g(left)}`;
+  const left=goal?goal-total(T):0;show('ideabtn',loaded&&day==T&&left>=1&&left<=60);$('ideabtn').innerHTML=`${ic('lightbulb')}Top up the last ${g(left)}`;
   show('savemeal',E.length>1);
   drawHist();drawFoods();if($('adddlg').open&&!$('q').value.trim())search();
 }
@@ -400,7 +400,7 @@ function drawFoods(){
   show('mineempty',l=='mine'&&loaded&&!M.length);show('credit',l=='common')}
 let recents=[];
 const short=s=>String(s).length>26?String(s).slice(0,25).trim()+'…':String(s);
-const pl=(w,n)=>w+(n>1&&!/s$/.test(w)?'s':'');
+const pl=(w,n)=>n>1?/(ss|ch|sh)$/.test(w)?w+'es':/s$/.test(w)?w:w+'s':w;
 const amount=e=>{const c=e.g&&e.gl?e.a/e.g:0;return r1(+e.a)+' '+e.u+(c&&Math.abs(c*2-Math.round(c*2))<.02?`, ${c==.5?'½':r1(c)} ${pl(e.gl,c)}`:'')};
 function note(t){$('note').textContent=t||'';show('note',!!t)}
 let undoFn,tTimer;function toast(t,fn){$('tt').textContent=t;undoFn=fn;show('undo',!!fn);show('toast',true);clearTimeout(tTimer);tTimer=setTimeout(()=>show('toast',false),6000)}
@@ -487,28 +487,24 @@ $('mealform').onsubmit=e=>{e.preventDefault();const n=$('mname').value.trim();if
 $('mname').oninput=()=>show('merr',false);
 $('mdel').onclick=()=>{const m=meals[draft.id];dropMeal(m.id);$('mealdlg').close();toast('Meal deleted',()=>setMeal(m))};
 
-/* ---------- ideas for reaching the target ---------- */
+/* ---------- topping up: eggs, milk and protein powder only, never another meal ---------- */
 let ideas=[];
-const STAPLES=['Egg, boiled','Milk, whole','Chicken breast, cooked, no skin','Tuna, canned in water','Tempeh, cooked','Tofu, firm','Greek yogurt, plain'];
-function findIdeas(){
-  const left=goal-total(today()),aim=Math.min(left,45),own=new Map;
-  for(const f of Object.values(foods))own.set(f.n,f);for(const e of recents)if(!own.has(e.n))own.set(e.n,{...asFood(e),fu:e.qu});
-  /* foods with little protein would need silly amounts */
-  const opts=(f,mine)=>{const G=f.g>0&&f.gl?f.g:0,A=G?(COUNTED.test(f.gl)?[1,2,3,4]:[1,2]).map(n=>n*G):[50,100,150,200,250];
-    return A.filter((a,i)=>a<=(f.u=='ml'?500:300)||(!i&&G)).map(a=>({f,a,p:a*f.p/100,w:(G?a/G:a/75)+(mine?0:3)})).filter(o=>o.p>=4)};
-  const mine=[...own.values()].slice(0,18),extra=mine.filter(f=>f.p*(f.g||100)/100>=5).length<4?DB.filter(f=>f.top&&STAPLES.includes(f.n)&&!own.has(f.n)):[];
-  const O=[...mine.flatMap(f=>opts(f,1)),...extra.flatMap(f=>opts(f,0))],C=[];
-  const add=L=>{const p=L.reduce((s,o)=>s+o.p,0);if(p<aim*.88||p>aim+12)return;C.push({L,p,s:Math.abs(p-aim)*(p<aim?1.4:1)+L.reduce((s,o)=>s+o.w,0)*1.2})};
-  O.forEach((x,i)=>{add([x]);for(let j=i+1;j<O.length;j++)if(O[j].f!=x.f)add([x,O[j]])});
-  for(const m of mealList()){const p=mealP(m);if(p>=aim*.88&&p<=aim+12)C.push({meal:m,p,L:[],s:Math.abs(p-aim)*.8})}
-  C.sort((a,b)=>a.s-b.s);const used={},out=[];
-  for(const c of C){const k=c.meal?['m'+c.meal.id]:c.L.map(o=>o.f.n);if(k.some(n=>used[n]>=2)||out.some(o=>!c.meal&&!o.meal&&o.L.length==c.L.length&&o.L.every(x=>k.includes(x.f.n))))continue;k.forEach(n=>used[n]=(used[n]||0)+1);out.push(c);if(out.length>3)break}
-  return{left,aim,out,extra:out.some(c=>c.L.some(o=>extra.includes(o.f)))}}
-$('ideabtn').onclick=()=>{const r=findIdeas();ideas=r.out;$('ih').textContent=r.left>45?`Ideas for about ${g(Math.round(r.aim))}`:`Ideas for your last ${g(r.left)}`;
-  $('isub').textContent=!ideas.length?'Nothing you’ve saved fits this amount well. Log or save a few more foods and ideas will show up here.':(r.left>45?`You have ${g(r.left)} to go today, so this is one good-sized meal. `:'')+(r.extra?'Made from your foods and a few common ones.':'Made from your own foods.');
-  $('ilist').innerHTML=ideas.map((c,i)=>`<div class="idea"><div>${c.meal?`<p><b>${esc(c.meal.n)}</b><small class="soft small">Meal, ${foodsN(c.meal)}</small></p>`:c.L.map(o=>`<p><b>${esc(o.f.n)}</b><small class="soft small n">${esc(amount({a:o.a,u:o.f.u,g:o.f.g,gl:o.f.gl}))}</small></p>`).join('')}</div><b class="n">${g(c.p)}</b><button class="q" data-idea="${i}" aria-label="Add this, ${g(c.p)}">${ic('plus')}</button></div>`).join('');
+const QUICK=[
+  {is:f=>kind(f.n)=='egg',base:'Egg, boiled',max:4,w:1.2,size:f=>f.g||50},
+  {is:f=>f.u=='ml'&&/milk|susu/i.test(f.n),base:'Milk, whole',max:2,w:1.6,size:(f,a)=>a>=100&&a<=400?a:f.g||250},
+  {is:f=>kind(f.n)=='dumbbell',base:'Whey protein powder, generic',max:2,w:1.6,size:(f,a)=>a>=15&&a<=70?a:f.g||30}];
+function findIdeas(left){
+  /* your own egg, milk and powder first, in the amount you last had */
+  const T=QUICK.map(q=>{const e=recents.find(e=>q.is(e)),f=e?{...asFood(e),fu:e.qu}:Object.values(foods).find(q.is)||DB.find(f=>f.n==q.base);return f&&{...q,f,one:q.size(f,e?.a)}});
+  const best={},N=T.map(t=>t?[...Array(t.max+1).keys()]:[0]);
+  for(const a of N[0])for(const b of N[1])for(const c of N[2]){const L=[a,b,c].map((n,i)=>n&&{f:T[i].f,a:n*T[i].one,p:n*T[i].one*T[i].f.p/100,w:n*T[i].w}).filter(Boolean),p=L.reduce((s,o)=>s+o.p,0);
+    if(!L.length||p<left-.05||L.length>1&&L.some(o=>p-o.p>=left))continue;const s=p-left+L.reduce((s,o)=>s+o.w,0)*1.5+L.length,k=[a,b,c].map(n=>n?1:0).join('');if(!best[k]||s<best[k].s)best[k]={L,p,s}}
+  const all=Object.values(best).sort((a,b)=>a.s-b.s);return all.filter((c,i)=>!i||c.p<=left+14).slice(0,4)}
+$('ideabtn').onclick=()=>{const left=goal-total(today());ideas=findIdeas(left);$('ih').textContent=`Top up the last ${g(left)}`;
+  $('isub').textContent=ideas.length?'Each of these gets you to your target, with no extra meal.':'Eggs, milk and whey alone won’t cover this much.';
+  $('ilist').innerHTML=ideas.map((c,i)=>`<div class="idea"><div>${c.L.map(o=>`<p><b>${esc(o.f.n)}</b><small class="soft small n">${esc(amount({a:o.a,u:o.f.u,g:o.f.g,gl:o.f.gl}))}</small></p>`).join('')}</div><b class="n">${g(c.p)}</b><button class="q" data-idea="${i}" aria-label="Add this, ${g(c.p)}">${ic('plus')}</button></div>`).join('');
   $('ideadlg').showModal();$('ih').focus({preventScroll:true})};
-$('ilist').onclick=e=>{const b=e.target.closest('[data-idea]');if(!b)return;const c=ideas[+b.dataset.idea];$('ideadlg').close();c.meal?logMeal(c.meal.id):putAll(c.L.map(o=>entry(o.f,o.a,o.f.u)),c.L.length>1?`${c.L.length} foods`:short(c.L[0].f.n))};
+$('ilist').onclick=e=>{const b=e.target.closest('[data-idea]');if(!b)return;const c=ideas[+b.dataset.idea];$('ideadlg').close();putAll(c.L.map(o=>entry(o.f,o.a,o.f.u)),c.L.length>1?`${c.L.length} foods`:short(c.L[0].f.n))};
 
 /* ---------- label form and my foods ---------- */
 let fid=null,after=null;
