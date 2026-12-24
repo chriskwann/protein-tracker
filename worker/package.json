@@ -1,0 +1,14 @@
+{
+  "name": "protein-whoop",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
+  "devDependencies": { "wrangler": "^4.0.0" },
+  "cloudflare": {
+    "bindings": {
+      "WHOOP_CLIENT_ID": { "description": "The Client ID from your app in the [WHOOP Developer Dashboard](https://developer-dashboard.whoop.com)." },
+      "WHOOP_CLIENT_SECRET": { "description": "The Client Secret from the same page. Paste it only here." },
+      "APP_URL": { "description": "Leave this as it is. It is the address of the protein tracker." }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "protein-whoop",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "observability": { "enabled": false },
+  // The page WHOOP sends you back to. It must match the redirect URL in the WHOOP dashboard exactly.
+  "vars": { "APP_URL": "https://chriskwann.github.io/protein-tracker/" }
+}

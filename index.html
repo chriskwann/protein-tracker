@@ -70,6 +70,9 @@ main{padding:28px 20px 128px}
 .again button{flex:none;width:212px;background:var(--fill);border-radius:18px;padding:12px 12px 12px 16px;text-align:start;display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:0 10px;align-items:center}
 .again b{font-weight:650;font-size:15px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.again span{font-size:14px;color:var(--soft)}
 .again .plus{grid-column:2;grid-row:1/3;width:36px;height:36px;border-radius:12px;background:var(--bg);color:var(--pri);display:grid;place-items:center}.again .plus svg{width:20px;height:20px}
+#whoop{margin-bottom:28px}.wh{display:flex;align-items:center;gap:8px}.wh h2{flex:1}.wh button{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--soft)}.wh button svg{width:20px;height:20px}.wh button.on svg{animation:r 1s linear infinite}
+.ws{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 14px;margin-top:8px}.ws b{display:block;font-size:20px;font-weight:750;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}.ws b small{font-size:14px;font-weight:650;letter-spacing:0}.ws span{font-size:14px;color:var(--soft)}
+.wk{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:15px}.wk li{display:flex;justify-content:space-between;gap:12px;padding:3px 0}.wk span{color:var(--soft);text-align:end}
 .grp{display:flex;justify-content:space-between;margin-top:20px;color:var(--soft);font-size:14px;font-weight:600}
 .row{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0 14px;align-items:center;text-align:start;padding:12px 0;min-height:68px;border-bottom:1px solid var(--line)}
 li:last-child>.row{border:0}
@@ -84,6 +87,7 @@ li:last-child>.row{border:0}
   <section class="page" id="p-today">
     <p id="note" class="small" role="status" hidden></p>
     <button class="btn" id="install" hidden style="margin-bottom:24px">Install on this phone</button>
+    <section id="whoop" aria-label="WHOOP" hidden></section>
     <div id="againbox" hidden><h2>Add again</h2><div class="again" id="again"></div></div>
     <div class="head" style="align-items:center"><h2 id="loghead">Eaten today</h2><button class="new" id="savemeal" hidden style="padding:0 14px">Save as meal</button></div>
     <div id="log"></div>
@@ -122,7 +126,7 @@ li:last-child>.row{border:0}
     <div class="empty" id="mealempty" hidden style="padding-top:40px"><span class="tile"><svg class="i" aria-hidden="true"><use href="#i-utensils"/></svg></span><h3>Save foods you eat together</h3><p class="soft">Put 3 eggs and a glass of milk in a meal called Breakfast, then log it in one tap.</p><div class="ways"><button class="btn y" id="firstmeal">Make a meal</button></div></div>
     <p class="soft small" id="credit" style="margin-top:28px" hidden>Protein values from USDA FoodData Central (SR Legacy), via the TempoLife food dataset (tempolife.app, CC BY 4.0). Portions are typical sizes.</p>
     <p class="soft small" style="margin-top:12px">Barcode and online results come from Open Food Facts, a free database anyone can edit (openfoodfacts.org, ODbL). Check them against the pack.</p>
-    <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--line)"><h3>Backup</h3><p class="soft small" style="margin:4px 0 14px">Your log is stored only on this phone. Save a backup now and then, or before changing phones.</p><div class="two"><button class="btn" id="bsave">Save backup</button><label class="btn">Restore<input type="file" id="bload" accept=".json,application/json"></label></div></div>
+    <div style="margin-top:28px;padding-top:20px;border-top:1px solid var(--line)"><h3>WHOOP</h3><div id="wset" style="margin:4px 0 28px"></div><div style="border-top:1px solid var(--line);margin-bottom:20px"></div><h3>Backup</h3><p class="soft small" style="margin:4px 0 14px">Your log is stored only on this phone. Save a backup now and then, or before changing phones.</p><div class="two"><button class="btn" id="bsave">Save backup</button><label class="btn">Restore<input type="file" id="bload" accept=".json,application/json"></label></div></div>
   </section>
 </main>
 
@@ -253,6 +257,7 @@ label.btn{cursor:pointer;position:relative;overflow:hidden}label.btn input{posit
 <div id="toast" role="status" hidden><span id="tt"></span><button id="undo">Undo</button></div>
 <svg hidden aria-hidden="true">
 <!--Icons: Lucide, ISC License-->
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol>
 <symbol id="i-egg" viewBox="0 0 24 24"><path d="M12 2C8 2 4 8 4 14a8 8 0 0 0 16 0c0-6-4-12-8-12"/></symbol>
 <symbol id="i-drumstick" viewBox="0 0 24 24"><path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/></symbol>
 <symbol id="i-fish" viewBox="0 0 24 24"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6s6.06 2.54 7 6c-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6"/><path d="M18 12v.5"/><path d="M16 17.93a9.77 9.77 0 0 1 0-11.86"/><path d="M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/><path d="M10.46 7.26C10.2 5.88 9.17 4.24 8 3h5.8a2 2 0 0 1 1.98 1.67l.23 1.4"/><path d="m16.01 17.93-.23 1.4A2 2 0 0 1 13.8 21H9.5a5.96 5.96 0 0 0 1.49-3.98"/></symbol>
@@ -367,7 +372,7 @@ function draw(){
   const sk=streak();show('streak',sk.now>0&&day==T);$('streak').innerHTML=`${ic('flame')}${sk.now} ${sk.now==1?'day':'days'}`;$('streak').setAttribute('aria-label',`${sk.now} day streak. Open history`);
   const left=goal?goal-total(T):0;show('ideabtn',loaded&&day==T&&left>=1&&left<=60);$('ideabtn').innerHTML=`${ic('lightbulb')}Top up the last ${g(left)}`;
   show('savemeal',E.length>1);
-  drawHist();drawFoods();if($('adddlg').open&&!$('q').value.trim())search();
+  drawWhoop();drawHist();drawFoods();if($('adddlg').open&&!$('q').value.trim())search();
 }
 const hit=k=>{const G=goalOf(k);return!!G&&total(k)>=G-.05};
 /* days in a row on target; today counts once it's hit and never breaks the run before midnight */
@@ -618,7 +623,53 @@ $('undo').onclick=()=>{undoFn?.();show('toast',false)};
 const roll=()=>{if(today()!=wasToday){if(day==wasToday)day=today();wasToday=today();draw()}};setInterval(roll,30000);document.addEventListener('visibilitychange',roll);
 const F=['mname','q','goal','amt','fn','fp','fper','fu','fg','fc','code'];
 const start=s=>{if(s?.v){F.forEach(i=>$(i).value=s.v[i]??'');day=s.day||day;if(s.tab)go(s.tab);const O=s.opens||[];if(O.includes('mealdlg')){const n=s.v.mname;openMeal(s.draft);$('mname').value=n;mealAt=s.mealAt??null}if(O.includes('adddlg')){$('adddlg').showModal()}search();if(O.includes('amtdlg')&&s.sel&&!s.edit)pick(s.sel,num(s.v.amt)||100,{q:s.fromQ});else if(O.includes('fooddlg')){fid=s.fid;after=true;$('fooddlg').showModal()}else if(O.includes('goaldlg'))$('goaldlg').showModal()}draw();open()};
+/* ---------- WHOOP, through your own small server (see /worker). Kept on this phone, apart from the food log ---------- */
+let W=ls.get('whoop')||{},wbusy=false;
+const keepW=()=>ls.set('whoop',W);
+const WERR={keys:'The server’s WHOOP client ID or secret is missing or wrong.',busy:'WHOOP is busy. Try again in a few minutes.',reconnect:'WHOOP needs you to sign in again.',not_allowed:'That server is set up for a different app address.',offline:'You’re offline.'};
+const werr=c=>WERR[c]||'Couldn’t reach WHOOP. Try again in a moment.';
+async function wcall(path,body){if(!navigator.onLine)throw'offline';const t=new AbortController,x=setTimeout(()=>t.abort(),25000);let r;
+  try{r=await fetch(W.url+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:t.signal});r=await r.json()}catch{throw'down'}finally{clearTimeout(x)}
+  if(r.error&&!r.session)throw r.error;return r}
+/* one refresh at a time: WHOOP's sign-in changes on every renewal and the old one stops working */
+const wlock=f=>navigator.locks?navigator.locks.request('whoop',f):f();
+async function syncWhoop(force){if(!W.session||wbusy||(!force&&(W.err=='reconnect'||Date.now()-(W.at||0)<9e5)))return;wbusy=true;drawWhoop();
+  await wlock(async()=>{W=ls.get('whoop')||W;if(!W.session)return;
+    try{const j=await wcall('/data',{session:W.session});if(j.session){W.session=j.session;keepW()}if(j.error)throw j.error;
+      W.days={...W.days,...j.days};const K=Object.keys(W.days).sort();while(K.length>400)delete W.days[K.shift()];W.at=Date.now();W.err=''}
+    catch(e){W.err=typeof e=='string'?e:'down'}keepW()});
+  wbusy=false;drawWhoop()}
+async function connectWhoop(url){
+  let u;try{u=new URL(/^https?:/.test(url)?url:'https://'+url)}catch{}
+  if(!url||!u||(u.protocol!='https:'&&!/^(127\.0\.0\.1|localhost)$/.test(u.hostname)))return'Paste the server address. It ends in workers.dev.';
+  W.url=u.origin;W.state=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');keepW();
+  try{const j=await wcall('/start',{state:W.state});if(!String(j.url).startsWith('https://api.prod.whoop.com/'))throw'down';location.href=j.url}
+  catch(e){return e=='down'?'No answer from that address. Check it’s copied exactly.':werr(e)}}
+/* back from WHOOP's sign-in page */
+async function whoopReturn(){const q=new URLSearchParams(location.search);if(!q.has('state')||!(q.has('code')||q.has('error')))return;history.replaceState(null,'',location.pathname);
+  if(!W.state||q.get('state')!=W.state)return toast('That WHOOP sign-in expired. Please connect again');
+  delete W.state;keepW();if(!q.get('code'))return toast('WHOOP wasn’t connected');
+  try{const j=await wcall('/connect',{code:q.get('code')});W.session=j.session;W.err='';W.at=0;keepW();toast('WHOOP connected');await syncWhoop(true)}catch(e){toast(e=='reconnect'?'WHOOP didn’t accept that sign-in. Please connect again':werr(e))}draw()}
+const hm=m=>`${Math.floor(m/60)}<small>h</small> ${m%60}<small>m</small>`,sport=s=>cap(String(s||'workout').replace(/[_-]+/g,' ').replace(/ msk$/i,''));
+function drawWhoop(){
+  const d0=W.days?.[day],d=d0&&Object.keys(d0).length?d0:null,on_=!!W.session,T=day==today(),n=x=>typeof x=='number'&&isFinite(x);show('whoop',on_&&(T||!!d));
+  if(on_){const S=d?[n(d.recovery)&&['Recovery',`${Math.round(d.recovery)}<small>%</small>`],n(d.strain)&&['Strain',d.strain.toFixed(1)],n(d.sleep)&&['Sleep',hm(Math.round(d.sleep))],n(d.kcal)&&['kcal burned',`${Math.round(d.kcal).toLocaleString('en-GB')}`]].filter(Boolean):[];
+    $('whoop').innerHTML=`<div class="wh"><h2>WHOOP</h2>${W.at?`<span class="soft small n">${key(new Date(W.at))==today()?'Updated '+new Date(W.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'Updated '+dm(key(new Date(W.at)))}</span>`:''}<button data-wsync class="${wbusy?'on':''}" aria-label="Refresh WHOOP">${ic('refresh')}</button></div>`
+      +(S.length?`<div class="ws n">${S.map(([l,v])=>`<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`:T&&!d?`<p class="soft small">${wbusy?'Getting your WHOOP data.':'Nothing from WHOOP for today yet.'}</p>`:'')
+      +(d?.workouts?.length?`<ul class="wk n">${d.workouts.map(w=>`<li>${esc(sport(w.name))}<span>${[n(w.min)&&w.min+' min',n(w.kcal)&&w.kcal.toLocaleString('en-GB')+' kcal'].filter(Boolean).join(', ')}</span></li>`).join('')}</ul>`:'')
+      +(W.err?`<p class="small" style="margin-top:10px">${esc(werr(W.err))}${W.err=='reconnect'?' <button class="link" data-wre style="min-height:32px;color:var(--pri)">Sign in</button>':''}</p>`:'')}
+  if(document.activeElement?.id=='wurl')return;
+  $('wset').innerHTML=on_?`<p class="soft small" style="margin-bottom:14px">Connected. Your recovery, strain, sleep and calories show on the Today page and stay on this phone.</p><button class="btn" id="woff">Disconnect WHOOP</button>`
+    :`<p class="soft small" style="margin-bottom:14px">See your recovery, strain, sleep and calories on the Today page. You need your own free server for this.</p><form id="wform" class="f"><label for="wurl">Server address</label><input class="in" id="wurl" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="protein-whoop.yourname.workers.dev" value="${esc(W.url||'')}"><p class="small" id="wmsg" role="alert" style="color:var(--bad)" hidden></p><button class="btn">Connect WHOOP</button></form>`}
+const wgo=async u=>{const m=await connectWhoop(u);if(m){if($('wmsg')){$('wmsg').textContent=m;show('wmsg',true)}else toast(m)}};
+$('wset').addEventListener('submit',e=>{e.preventDefault();const v=$('wurl').value.trim();$('wurl').blur();wgo(v)});
+$('wset').addEventListener('click',e=>{if(e.target.id!='woff')return;const s=W.session,u=W.url;wcall('/disconnect',{session:s}).catch(()=>{});W={url:u};keepW();draw();toast('WHOOP disconnected and its data removed from this phone')});
+$('whoop').addEventListener('click',e=>{if(e.target.closest('[data-wsync]'))syncWhoop(true);else if(e.target.closest('[data-wre]'))wgo(W.url)});
+addEventListener('storage',e=>{if(e.key=='whoop'){W=ls.get('whoop')||{};draw()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncWhoop()});
+
 start({});
+whoopReturn().then(()=>syncWhoop());
 
 /* ---------- backup, install, offline ---------- */
 $('bsave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'protein-tracker',days,foods,meals,goal})],{type:'application/json'}));a.download=`protein-backup-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);toast('Backup saved to your downloads')};
